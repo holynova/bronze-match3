@@ -4,7 +4,7 @@
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
-**Release in progress.** The web address is undergoing verification.
+[Play in your browser](https://bronze-match3.xiaosang.cc/) · [Try the eight-second effects demo](https://bronze-match3.xiaosang.cc/?demo=fx)
 
 ![A water vessel match lights up the next move on a moonlit bronze board](assets/screenshot.png)
 
@@ -25,6 +25,10 @@ Each move that activates a bond charges the bell once. Ring it at five charges. 
 There is no move limit. Reach score targets to earn bronze stars. Upgrades add points while the pairing determines the area cleared.
 
 The game uses Chinese labels. Select a piece to see its pinyin and purpose. **图鉴** opens the illustrated guide to eleven objects. **？** replays the effects without changing your game.
+
+**分享** makes a picture card showing how the two water vessels work together. The QR code opens the game without sharing your saved board.
+
+<img src="assets/qr.png" alt="Scan to open Bronze Match 3" width="148">
 
 ## Run locally
 

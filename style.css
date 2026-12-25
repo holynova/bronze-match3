@@ -304,3 +304,9 @@ dialog .notice{font-size:13px;text-align:center;color:#c1d8d5}
   .release a,.release button{min-height:24px}
   footer{margin-bottom:20px}
 }
+#shareCard img{width:auto;max-width:100%;max-height:50svh;margin:0 auto;border-radius:6px;pointer-events:auto;-webkit-user-select:auto;user-select:auto}
+#shareStatus{margin:6px auto}
+#shareUrl{display:block;width:100%;font:500 13px/1.6 var(--number);color:#cff3ee;text-align:center;border:none;background:#071e31;padding:6px;user-select:text;-webkit-user-select:text}
+.buttons.sharing{gap:8px;margin-top:10px;flex-wrap:wrap}
+.sharing button{padding:4px 11px;font-size:14px}
+.sharing button:disabled{opacity:.5}

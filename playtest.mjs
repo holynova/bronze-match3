@@ -29,7 +29,9 @@ try {
     const cell = i => '[data-cell="'+i+'"]'
     const wait = () => page.waitForSelector('#grid[aria-busy="false"]')
     const picture = async label => {
-      await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
+      // Collapsed gallery entries load only when the player expands the collection.
+      await page.waitForFunction(()=>[...document.images].every(img=>
+        img.loading==='lazy' || !img.getClientRects().length || (img.complete && img.naturalWidth>0)))
       await page.screenshot({path:out+'/'+width+'-'+label+'.png',fullPage:true})
     }
     const read = sel => page.locator(sel).innerText()

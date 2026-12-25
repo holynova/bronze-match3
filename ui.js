@@ -1,3 +1,4 @@
+import {shareCard} from './share-card.js'
 import {createFX} from './fx.js'
 import {createSound} from './sound.js'
 import {N, vessels, families, familyNames, family, adjacent, start, hint, play,
@@ -8,7 +9,7 @@ const grid = $('grid'), dialog = document.querySelector('dialog')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pause = ms => new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : ms))
 const icon = key => `<svg aria-hidden="true"><use href="#i-${key}"/></svg>`
-const art = key => `<img alt="" draggable="false" data-v="${key}" src="/relic/${vessels[key]?.[3] ?? key+'.webp'}">`
+const art = key => `<img ${['簋','簠','爵','尊'].includes(key)?'loading="lazy" ':''}alt="" draggable="false" data-v="${key}" src="/relic/${vessels[key]?.[3] ?? key+'.webp'}">`
 const tiles = Array.from({length:N*N}, (_,i) => {
   const tile = document.createElement('button')
   tile.className = 'tile'
@@ -430,6 +431,7 @@ $('effects').onclick=()=>{
   if (effects) fx.reward()
 }
 $('forge').onclick=()=>forge()
+$('share').onclick=()=>{if (!busy) shareCard(show)}
 $('atlas').onclick=()=>{
   const entry=key=>{
     const [pinyin,use,info]=vessels[key]
@@ -458,7 +460,7 @@ async function demo() {
   showBusy(true)
   unselect()
   clearTimeout(timer)
-  const controls=document.querySelectorAll('.hud,nav,#grid,footer,#help')
+  const controls=document.querySelectorAll('.hud,nav,#grid,footer,#help,#share')
   controls.forEach(el=>el.inert=true)
   $('message').innerHTML='<b id="scene"></b><button id="skip">结束演示</button>'
   const skip=$('skip')
