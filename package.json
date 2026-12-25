@@ -1,0 +1,19 @@
+{
+  "name": "bronze-match3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5198 --strictPort",
+    "build": "vite build",
+    "playtest": "node playtest.mjs",
+    "test:fx": "node effect-test.mjs",
+    "test": "node --test game.test.js",
+    "balance": "node balance.mjs",
+    "deploy": "pnpm run build && pnpm dlx wrangler@4.128.0 deploy"
+  },
+  "devDependencies": {
+    "vite": "^7.3.0",
+    "playwright": "^1.61.1"
+  },
+  "version": "0.3.1"
+}

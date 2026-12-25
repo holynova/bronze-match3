@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { chromium, webkit } from 'playwright'
+import { preview } from 'vite'
+import { start, play, ring, chargeMax } from './game.js'
+
+const safari=process.argv.includes('--webkit')
+const out=safari ? '.playtest/webkit':'.playtest'
+const saveKey='bronze.bonds.v1'
+const server=await preview({preview:{host:'127.0.0.1',port:0,open:false},logLevel:'error'})
+let browser
+try {
+  await mkdir(out,{recursive:true})
+  browser=await (safari?webkit:chromium).launch(safari?{}:{channel:'chrome'})
+  const page=await browser.newPage({viewport:{width:539,height:963},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
+  page.setDefaultTimeout(4200)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('response',r=>{if (r.status()>=400) errors.push(r.url())})
+  const url=server.resolvedUrls.local[0].replace(/\/$/,'')
+  // Observe the real Web Audio nodes without replacing playback or decoding.
+  await page.addInitScript(()=>{
+    window.samples=[]
+    window.decoded=0
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args) {
+      samples.push({seconds:this.buffer.duration,state:this.context.state})
+      return start.apply(this,args)
+    }
+    const decode=AudioContext.prototype.decodeAudioData
+    AudioContext.prototype.decodeAudioData=async function(...args) {
+      const buffer=await decode.apply(this,args)
+      window.decoded++
+      return buffer
+    }
+    let seed=8
+    Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  })
+  const photo=name=>page.screenshot({path:out+'/fx-'+name+'.png'})
+  await page.goto(url)
+  const read=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey)
+  const tap=i=>page.tap('[data-cell="'+i+'"]')
+  const ready=()=>page.waitForSelector('#grid[aria-busy=false]')
+  const settled=async()=>{
+    await ready()
+    await page.locator('#sparks').waitFor({state:'hidden'})
+    assert.deepEqual(errors,[])
+  }
+  const setup=async game=>{
+    await page.evaluate(([key,game])=>localStorage.setItem(key,JSON.stringify({game})),[saveKey,game])
+    await page.reload()
+    await ready()
+  }
+  const capture=async(name,durations)=>{
+    await page.waitForSelector('#sparks:not([hidden])')
+    await page.waitForFunction(()=>{
+      const c=document.getElementById('sparks')
+      const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+      for(let j=3;j<pixels.length;j+=64) if(pixels[j]>50) return true
+      return false
+    })
+    await page.waitForTimeout(62)
+    await photo(name)
+    const actual=await page.evaluate(()=>samples.filter(s=>s.state==='running').map(s=>s.seconds))
+    for (const seconds of durations) assert(actual.some(t=>Math.abs(t-seconds)<.042),name+' '+seconds+' missing from '+actual)
+    await settled()
+    console.log(name,'decoded samples played',actual.map(s=>s.toFixed(2)).join(', '))
+  }
+  const base=(await read()).game
+  const roll=()=>{let seed=8;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
+  roll()
+  assert.deepEqual(start(),base)
+  await photo('portrait')
+  for(const [name,a,b,last,samples] of [
+    ['jade',24,25,{},[.32]],
+    ['water',25,26,{水器:['匜']},[.32,.76,1.01]],
+    ['blade',31,32,{兵器:['戈']},[.32,.52,1.01]],
+    ['fire',24,25,{食器:['豆']},[.32,.38,1.01]]
+  ]) {
+    const game={...base,last}
+    await setup(game)
+    await tap(a)
+    await page.waitForFunction(()=>decoded===6)
+    await tap(b)
+    await capture(name,samples)
+    roll()
+    assert.deepEqual((await read()).game,play(game,a,b).state)
+  }
+  const full={...base,last:{水器:['盘']},charge:chargeMax}
+  await setup(full)
+  await tap(2)
+  await page.waitForFunction(()=>decoded===6)
+  await page.tap('#bell')
+  await capture('bell',[2.69,1.01])
+  assert.deepEqual((await read()).game,ring(full))
+  await tap(31);await tap(32)
+  await capture('cross',[.76,.52])
+  await page.tap('#effects');await page.tap('#audio')
+  await page.reload()
+  await ready()
+  for (const id of ['#effects','#audio']) assert.equal(await page.getAttribute(id,'aria-pressed'),'false')
+  await page.evaluate(()=>{
+    window.canvasShown=false
+    new MutationObserver(()=>window.canvasShown=true).observe(document.getElementById('sparks'),{attributeFilter:['hidden']})
+  })
+  await page.tap('#hint')
+  const pair=await page.locator('.hinted').evaluateAll(nodes=>nodes.map(n=>+n.dataset.cell))
+  assert.equal(pair.length,2)
+  for (const i of pair) await tap(i)
+  await settled()
+  assert.deepEqual(await page.evaluate(()=>[samples.length,canvasShown]),[0,false])
+  await page.tap('#audio');await page.tap('#effects')
+  await page.waitForSelector('#sparks:not([hidden])')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await settled()
+  assert(await page.locator('#effects').isDisabled())
+  await page.tap('#atlas')
+  await page.tap('summary')
+  await page.locator('details .entry').last().scrollIntoViewIfNeeded()
+  await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
+  assert.equal(await page.locator('.atlas .entry').count(),11)
+  await photo('collection')
+  await page.tap('#close')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const beforeDemo=await read()
+  await page.goto(url+'/?demo=fx')
+  await photo('demo')
+  await page.tap('#showDemo')
+  for(const scene of ['水器','兵器','食器','鸣钟']) {
+    await page.locator('#scene').filter({hasText:scene}).waitFor()
+    await page.waitForSelector('#sparks:not([hidden])')
+    assert.deepEqual(await read(),beforeDemo)
+  }
+  await settled()
+  assert.deepEqual(await read(),beforeDemo)
+  assert.deepEqual(await page.locator('.tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.type)),beforeDemo.game.board)
+  await page.tap('#help')
+  await page.tap('#showDemo')
+  await page.waitForSelector('#sparks:not([hidden])')
+  await page.tap('#skip')
+  await settled()
+  assert.deepEqual(await read(),beforeDemo)
+  assert.equal(await page.locator('.hinted').count(),0)
+  console.log('Demonstration complete, skip and saved game OK')
+  for (const [width,height] of [[320,568],[568,320],[412,915],[768,1024],[844,390],[667,375],[1024,768],[1280,800],[1536,960]]) {
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+    const issues=await page.evaluate(()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect()
+      const problems=[]
+      if(document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth) problems.push('overflow')
+      if(rect('h1').bottom>rect('.hud').top && rect('h1').right>rect('.hud').left) problems.push('title overlap')
+      if(rect('#help').bottom>rect('.hud').top && rect('#help').left<rect('.hud').right) problems.push('help overlap')
+      return problems
+    })
+    console.log(width,height,issues)
+    await photo(width)
+    assert.deepEqual(issues,[])
+  }
+  assert.deepEqual(errors,[])
+  console.log('Audio, canvas, toggles, motion preferences, collection and responsive layout OK')
+} finally {
+  await browser?.close()
+  await server.close()
+}

@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { chromium, webkit } from 'playwright'
+import { preview } from 'vite'
+import { options, validSave, chargeMax, bellHands, firstTarget } from './game.js'
+
+const safari = process.argv.includes('--webkit')
+const out = safari ? '.playtest/webkit' : '.playtest'
+const server = await preview({preview:{host:'127.0.0.1',port:0,open:false}, logLevel:'error'})
+let browser
+try {
+  await mkdir(out,{recursive:true})
+  const url = server.resolvedUrls.local[0].replace(/\/$/,'')
+  browser = await (safari ? webkit : chromium).launch(safari ? {} : {channel:'chrome'})
+  for (const [width,height] of [[1366,768],[390,844]]) {
+    const touch = width < 500
+    const page = await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,
+      reducedMotion:touch?'reduce':'no-preference'})
+    page.setDefaultTimeout(3700)
+    const errors = []
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('response',r=>{if(r.status()>=400) errors.push(r.url()+' '+r.status())})
+    await page.addInitScript(()=>{
+      let seed=8
+      Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+    })
+    await page.goto(url)
+    const press = s => touch ? page.tap(s) : page.click(s)
+    const cell = i => '[data-cell="'+i+'"]'
+    const wait = () => page.waitForSelector('#grid[aria-busy="false"]')
+    const picture = async label => {
+      await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
+      await page.screenshot({path:out+'/'+width+'-'+label+'.png',fullPage:true})
+    }
+    const read = sel => page.locator(sel).innerText()
+    const saved = () => page.evaluate(()=>JSON.parse(localStorage.getItem('bronze.bonds.v1')).game)
+    const verify = async () => {
+      await wait()
+      const s = await saved()
+      assert(validSave(s))
+      assert.equal(s.score,Number((await read('#score')).replaceAll(',','')))
+      assert.deepEqual(await page.locator('.tile').evaluateAll(els=>els.map(e=>e.dataset.type)),s.board)
+      assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight && document.documentElement.scrollWidth<=innerWidth))
+      return s
+    }
+    const swap = async(src,dst,drag=false)=>{
+      if(drag && !touch) {
+        const from=await page.locator(cell(src)).boundingBox()
+        const to=await page.locator(cell(dst)).boundingBox()
+        await page.mouse.move(from.x+from.width/2,from.y+from.height/2)
+        await page.mouse.down()
+        await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:3})
+        await page.mouse.up()
+      } else {
+        await press(cell(src))
+        await press(cell(dst))
+      }
+      return verify()
+    }
+    const suggested = async(selector='#hint')=>{
+      await press(selector)
+      if (!await page.locator('.hinted').count()) {
+        await press('#shuffle')
+        await press(selector)
+      }
+      const pair=await page.locator('.hinted').evaluateAll(list=>list.map(e=>+e.dataset.cell))
+      assert.equal(pair.length,2)
+      assert.equal(await page.locator('.swap-arrow').count(),1)
+      return swap(...pair,true)
+    }
+    let s=await verify()
+    assert.equal(s.target,firstTarget)
+    assert.equal(await page.locator('#charge i').count(),chargeMax)
+    await picture('game')
+    await press('#audio')
+    await press('#help')
+    await press('#resume')
+    await press('#atlas')
+    await picture('atlas-v2')
+    await press('#close')
+    await press('#bell')
+    assert.match(await read('#message'),/蓄一格/)
+    const moves=options(s.board)
+    const bad=s.board.findIndex((_,a)=>a%7!==6 && !moves.some(m=>m.a===a && m.b===a+1))
+    assert.deepEqual(await swap(bad,bad+1),s)
+    s=await suggested('[data-group="水器"]')
+    assert(s.last.水器 && !s.charge)
+    await picture('water')
+    s=await suggested('[data-group="水器"]')
+    assert(s.charge>0)
+    const points = [s.score]
+    let upgraded=false, rang=false, exhausted=false
+    for(let i=0;i<65;i++){
+      if (await page.locator('dialog').isVisible()){
+        assert(!upgraded && s.stars>=1)
+        assert.match(await read('[data-up="水器"] small'),/20 → \+30/)
+        await picture('reward')
+        await press('[data-up="水器"]')
+        s=await verify()
+        assert.equal(s.levels.水器,1)
+        upgraded=true
+      }
+      if (i===6 && !touch) await page.emulateMedia({reducedMotion:'reduce'})
+      if (s.charge===chargeMax && !rang) {
+        await picture('ready')
+        await press('#bell')
+        s=await verify()
+        assert.equal(s.fever,bellHands)
+        rang=true
+        await picture('fever')
+      }
+      if (s.stage>=3 && upgraded && exhausted) break
+      if (s.charge===chargeMax && exhausted) {
+        await press('#bell')
+        s=await verify()
+      }
+      const before=s
+      if (s.fever===bellHands && !exhausted) {
+        assert.equal(s.echo,'水器')
+        const attack='[data-group="兵器"]'
+        await press(attack)
+        if (!await page.locator('.hinted').count()) {
+          await press('#shuffle')
+          await press(attack)
+        }
+        await picture('cross')
+        assert.equal(await page.locator('.preview').count(),11)
+        assert.match(await read('#message'),/奔流/)
+        assert.match(await read('#message'),/横扫/)
+        s=await suggested(attack)
+      } else s=await suggested(!rang?'[data-group="水器"]':'#hint')
+      points.push(s.score)
+      assert(s.score>before.score)
+      if (before.fever) {
+        assert.equal(s.fever,before.fever-1)
+        assert(s.score-before.score>=140)
+        if (s.fever===0) exhausted=true
+      }
+    }
+    assert(upgraded && rang && exhausted && s.stars>=1)
+    await page.reload()
+    assert.deepEqual(await verify(),s)
+    await press('#shuffle')
+    const newBoard=await verify()
+    assert.notDeepEqual(s.board,newBoard.board)
+    assert.deepEqual({...s,board:newBoard.board},newBoard)
+    await press('#help')
+    await press('#newGame')
+    await press('#confirmNew')
+    const fresh=await verify()
+    assert.equal(fresh.score,0)
+    assert.equal(fresh.best,s.best)
+    assert.deepEqual(fresh.levels,s.levels)
+    assert.equal(fresh.stars,s.stars)
+    await press('#forge')
+    assert(await page.locator('[data-up="水器"]').isDisabled())
+    assert.equal(await read('[data-up="水器"] b'),'2')
+    await picture('cost')
+    await press('[data-up="兵器"]')
+    assert.equal((await verify()).levels.兵器,1)
+    // Load a pre-balance save. Keep earned ranks and the current board.
+    const legacy={...fresh,score:1200,target:1500,levels:{水器:9,兵器:0,食器:0},stars:8}
+    await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game})),legacy)
+    await page.reload()
+    assert.deepEqual(await verify(),{...legacy,target:firstTarget})
+    await press('#forge')
+    assert(await page.locator('[data-up="水器"]').isDisabled())
+    assert.match(await read('[data-up="水器"] small'),/60 分/)
+    assert.deepEqual(errors,[])
+    console.log(safari?'WebKit':'Chrome',width,'score',points.join(' → '),'stages',s.stage,'upgrades, shuffle, bell, persistence OK')
+    await page.close()
+  }
+} finally {
+  await browser?.close()
+  await server.close()
+}

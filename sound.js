@@ -1,0 +1,116 @@
+// Short samples supply material and impact. Tiny synthesized transients handle touch
+// feedback immediately, even on the very first interaction before decoding finishes.
+import {N} from './game.js'
+const clips = ['jade','water','blade','fire','bell','arc']
+const materials = {水器:'water',兵器:'blade',食器:'fire'}
+
+export function createSound() {
+  let ctx, master, limiter, enabled=false
+  const buffers=new Map()
+  const playing=new Set()
+  function stop() {
+    for(const source of playing) source.stop()
+    playing.clear()
+  }
+  const load = clips.map(id=>fetch('/sound/'+id+'.mp3')
+    .then(r=>r.ok ? r.arrayBuffer() : null).catch(()=>null))
+
+  function unlock() {
+    if (!enabled || !window.AudioContext) return
+    if (!ctx) {
+      ctx=new AudioContext({latencyHint:'interactive'})
+      master=ctx.createGain()
+      master.gain.value=.72
+      limiter=ctx.createDynamicsCompressor()
+      limiter.threshold.value=-13
+      limiter.knee.value=9
+      limiter.ratio.value=5
+      limiter.attack.value=.003
+      limiter.release.value=.14
+      limiter.connect(master).connect(ctx.destination)
+      load.forEach(async(p,i)=>{
+        const bytes=await p
+        if (!bytes) return
+        try { buffers.set(clips[i],await ctx.decodeAudioData(bytes)) }
+        catch { /* Impact synth remains available if a decoder is unavailable. */ }
+      })
+    }
+    if(ctx.state==='suspended'||ctx.state==='interrupted') ctx.resume().catch(()=>{})
+  }
+  document.addEventListener('pointerdown',unlock,{capture:true,passive:true})
+  document.addEventListener('keydown',unlock,{capture:true})
+  function enable(value) {
+    enabled=value
+    if (!enabled) stop()
+    if (!ctx) return
+    master.gain.cancelScheduledValues(ctx.currentTime)
+    master.gain.setTargetAtTime(enabled ? .72:0,ctx.currentTime,.008)
+  }
+  function output(source,pan,amount) {
+    playing.add(source)
+    source.onended=()=>playing.delete(source)
+    const env=ctx.createGain()
+    env.gain.value=amount
+    source.connect(env)
+    if(pan && ctx.createStereoPanner) {
+      const position=ctx.createStereoPanner()
+      position.pan.value=pan
+      env.connect(position).connect(limiter)
+    } else env.connect(limiter)
+    return env.gain
+  }
+  function hit(start,end,volume,duration,pan=0,delay=0) {
+    const osc=ctx.createOscillator(), t=ctx.currentTime+delay
+    osc.frequency.setValueAtTime(start,t)
+    osc.frequency.exponentialRampToValueAtTime(end,t+duration*.68)
+    const gain=output(osc,pan,0)
+    gain.linearRampToValueAtTime(volume,t+.004)
+    gain.exponentialRampToValueAtTime(.0001,t+duration)
+    osc.start(t)
+    osc.stop(t+duration+.005)
+  }
+  function sample(id,volume,rate=1,pan=0,delay=0) {
+    const buffer=buffers.get(id)
+    if(!buffer) return
+    const sound=ctx.createBufferSource()
+    sound.buffer=buffer
+    sound.playbackRate.value=rate
+    output(sound,pan,volume)
+    sound.start(ctx.currentTime+delay)
+  }
+  function cue(type) {
+    if(!enabled) return
+    unlock()
+    if(!ctx) return
+    switch(type) {
+      case 'tap': hit(980,740,.07,.085); sample('jade',.26,1.6); break
+      case 'swap': hit(160,320,.06,.102); break
+      case 'invalid': hit(188,75,.13,.16); sample('jade',.24,.62); break
+      case 'hint': hit(600,910,.06,.16); sample('jade',.38,1.34); break
+      case 'shuffle': sample('water',.42,.92); hit(214,110,.065,.25); break
+      case 'bell': hit(143,68,.18,.5); sample('bell',1.14,.88); sample('arc',.32,.77,0,.06); break
+      case 'upgrade': sample('blade',.44,.76); sample('bell',.75,1.5,0,.055); hit(550,490,.11,.28); break
+      case 'win': sample('bell',.87,1.17); sample('jade',.55,1.15,-.2,.12); hit(285,413,.11,.36); break
+    }
+  }
+  function clear(frame,depth) {
+    if(!enabled || !ctx) return
+    const {cleared,bonds,rays,bursts}=frame
+    const center=[...cleared].reduce((sum,i)=>sum+i%N,0)/cleared.size
+    const pan=(center/(N-1)-.5)*1.2
+    const pitch=1+Math.min(depth-1,6)*.085
+    sample('jade',bonds.length ? .35:.72,pitch,pan)
+    hit(650*pitch,420*pitch,.082,.15,pan)
+    hit(165,64,bonds.length ? .2:.102,.21,pan)
+    if(bonds.length) {
+      for(const b of bonds) {
+        const side=(b.at%N/(N-1)-.5)*1.2
+        sample(materials[b.group],b.echo ? .53:.86,b.pair ? .94:1.07,side)
+      }
+      if(bonds.length>1 || bonds.some(b=>b.pair)) sample('arc',.45,1.35,-pan,.046)
+    } else if(rays.length || bursts.length || cleared.size>=5) {
+      sample(bursts.length?'fire':'arc',.68,1.12,pan)
+    } else if(depth>1) sample('jade',.45,pitch*1.26,-pan,.058)
+  }
+  return {enable,cue,clear,stop}
+}
