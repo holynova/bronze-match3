@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+  <defs>
+    <path id="plate" d="M50 2Q62 2 68 11Q84 9 90 22Q94 28 91 35Q107 50 91 65Q94 72 90 78Q84 91 68 89Q62 98 50 98Q38 98 32 89Q16 91 10 78Q6 72 9 65Q-7 50 9 35Q6 28 10 22Q16 9 32 11Q38 2 50 2Z"/>
+    <linearGradient id="edge" x1=".25" y1="0" x2=".68" y2="1">
+      <stop stop-color="#f6eddb"/><stop offset=".3" stop-color="#b4b8bf"/>
+      <stop offset=".72" stop-color="#353b50"/><stop offset="1" stop-color="#717589"/>
+    </linearGradient>
+    <radialGradient id="inlay" cx=".4" cy=".18" r=".86">
+      <stop stop-color="#b4b8bf"/><stop offset=".68" stop-color="#717589"/><stop offset="1" stop-color="#353b50"/>
+    </radialGradient>
+    <linearGradient id="gleam" x1=".32" y1="0" x2=".5" y2="1">
+      <stop stop-color="white" stop-opacity=".55"/><stop offset=".43" stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="#f6eddb" stop-opacity=".35"/>
+    </linearGradient>
+  </defs>
+  <use href="#plate" fill="url(#edge)" stroke="#353b50" stroke-width="1.4"/>
+  <use href="#plate" fill="url(#inlay)" stroke="url(#gleam)" stroke-width="1.6" transform="translate(2.5 2.5) scale(.95)"/>
+</svg>

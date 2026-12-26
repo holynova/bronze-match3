@@ -5,7 +5,7 @@ import {N,families,vessels} from './game.js'
 // All positions use grid coordinates. The rectangular phone board and the square
 // desktop board share the same paths. The simulation's random stream is untouched.
 const colors={water:'#20caff', blade:'#56ffac', feast:'#ff6531', gold:'#ffb83e',arc:'#98bfff'}
-const glints={bronze:'#83deba',gold:'#ffcb67',blue:'#63bcff',jade:'#60ffaf',
+const glints={blue:'#63bcff',jade:'#60ffaf',
   red:'#ff714e',violet:'#d493ff',amber:'#ffbf46',silver:'#d6edff'}
 const TAU=Math.PI*2
 let seed=Date.now()>>>0
@@ -171,31 +171,64 @@ export function createFX(canvas,grid,bell) {
       }
     },delay)
   }
-  function impact(at,color,big,delay) {
+  // Tiny chips tumble off the enamel while the heavier bronze drops away.
+  // Analytic trajectories stay the same length on both fast and slow devices.
+  function flakes({x,y},color,n,delay,power) {
+    const chips=Array.from({length:n},(_,i)=>{
+      const angle=(i+random())*TAU/n,speed=between(.28,1.22)*power
+      return {dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed-.3,
+        fall:between(.42,1.16),life:between(.55,1),lag:random()*.1,
+        tilt:angle,spin:between(-7,7),size:between(.01,.033),tint:i%4?color:white}
+    })
+    animate(605,t=>{
+      for(const p of chips){
+        const u=(t-p.lag)/p.life
+        if(u<0 || u>=1)continue
+        const reach=1-(1-u)**2.6
+        const px=x+p.dx*reach,py=y+p.dy*reach+p.fall*u*u
+        const angle=p.tilt+p.spin*u, glint=Math.abs(Math.cos(angle*1.8))
+        const alpha=(1-u*u)*(.36+.62*glint)
+        const length=p.size*(1-u*.65)
+        const dx=length*Math.cos(angle),dy=length*Math.sin(angle)
+        g.globalAlpha=alpha
+        g.fillStyle=p.tint
+        g.beginPath()
+        g.moveTo(px-dx,py-dy)
+        g.lineTo(px+dy*glint,py-dx*glint)
+        g.lineTo(px+dx,py+dy)
+        g.lineTo(px-dy*glint,py+dx*glint)
+        g.fill()
+        if(glint>.86)glow(px,py,length*3.3,p.tint,alpha*(glint-.86)*4)
+      }
+    },delay)
+  }
+  function impact(at,color,big,delay,depth,count) {
     const {x,y}=at
     animate(272,t=>{
       const power=1-t, r=out(t)
-      glow(x,y,.28+.48*r,color,power*.79)
+      glow(x,y,.28+.46*r,color,power*.58)
       glow(x,y,.23+.51*r,white,power**3,.075)
-      circle(x,y,.09+r*.47,color,power*.95,.036*power+.006)
-      star(x,y,(big ? .54:.34)*power,t*.7,white,power)
+      circle(x,y,.09+r*.47,color,power*.79,.027*power+.006)
+      star(x,y,(big ? .24:.19)*power,t*.7,white,power*.84)
     },delay)
-    sparks(at,color,big?10:6,big ? .94:.63,delay)
+    const boost=Math.min(3,depth-1)
+    sparks(at,color,big?10:8,big?.82:.59,delay)
+    flakes(at,color,Math.min(13+boost*2,Math.ceil(158/count)),delay+32,.78+boost*.09)
   }
 
   function bolt(a,b,color,delay=0,time=320) {
-    // Broken paths renew at a lower cadence for a distinct electric crackle.
+    // Interpolate between two jagged paths to avoid a strobing full-line flash.
     const segments=Math.max(6,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*8))
-    let index=-1,points
+    const points=Array.from({length:segments+1},(_,j)=>{
+      const u=j/segments
+      const span=Math.sin(u*Math.PI)*.18
+      return {cx:a.x+(b.x-a.x)*u,cy:a.y+(b.y-a.y)*u,
+        phase:random()*TAU,span,x:0,y:0}
+    })
     animate(time,t=>{
-      const step=Math.floor(t*7)
-      if(step!==index) {
-        index=step
-        points=Array.from({length:segments+1},(_,j)=>{
-          const u=j/segments
-          const scatter=Math.sin(u*Math.PI)*.2
-          return {x:a.x+(b.x-a.x)*u+between(-scatter,scatter),y:a.y+(b.y-a.y)*u+between(-scatter,scatter)}
-        })
+      for(const p of points){
+        p.x=p.cx+p.span*Math.sin(p.phase+t*19)
+        p.y=p.cy+p.span*Math.cos(p.phase*1.7+t*24)
       }
       g.beginPath()
       for (const p of points) g.lineTo(p.x,p.y)
@@ -229,7 +262,7 @@ export function createFX(canvas,grid,bell) {
       g.translate(from.x,from.y)
       g.rotate(angle)
       g.translate(-.46,0)
-      glow(tip*.5,0,tip*.6,color,fade*(claw?.24:.58),.68)
+      glow(tip*.5,0,tip*.6,color,fade*(claw?.24:water?.29:.58),.68)
       if(water) {
         for(let j=0;j<4;j++){
           g.beginPath()
@@ -238,7 +271,7 @@ export function createFX(canvas,grid,bell) {
             const y=Math.sin(x*3.5+j*1.07-t*13)*(.19+Math.sin(u*Math.PI)*.19)*Math.sin(u*Math.PI)
             g.lineTo(x,y)
           }
-          stroke(j%3?'#4dceff':'#edffff',fade*.62,j%3 ? .053:.022)
+          stroke(j%3?'#4dceff':'#edffff',fade*.46,j%3 ? .032:.015)
         }
         for(let j=0;j<4;j++){
           const x=length*((t*1.8+j/4)%1)
@@ -368,7 +401,7 @@ export function createFX(canvas,grid,bell) {
   function sandstorm(from,to,gilded) {
     const length=Math.hypot(to.x-from.x,to.y-from.y)+.88
     const angle=Math.atan2(to.y-from.y,to.x-from.x)
-    const grit=Array.from({length:Math.ceil(length*46)},()=>({
+    const grit=Array.from({length:Math.ceil(length*58)},()=>({
       x:random(),y:between(-.78,.78),wind:between(-.05,.74),
       radius:between(.006,.027),spin:between(0,19),life:between(.48,.98)
     }))
@@ -385,7 +418,7 @@ export function createFX(canvas,grid,bell) {
         const life=clamp((t-u*.15)*1.3)
         const dir=i%2?1:-1
         const y=dir*(.13+life*.58+.17*Math.sin(7*t+13*u))
-        stamp(g,'dust',i,length*u+life*.81,y,1.85+life*1.2,1.48+life*1.08,.98*(1-life)**1.35)
+        stamp(g,'dust',i,length*u+life*.81,y,1.85+life*1.2,1.48+life*1.08,.76*(1-life)**1.35)
       }
       // A rolling front lifts off the line, followed by darker and slower grains.
       for(let i=0;i<5;i++){
@@ -421,9 +454,9 @@ export function createFX(canvas,grid,bell) {
 
   function torrent(from,line){
     const n=line.length
-    const drops=Array.from({length:n*12},()=>({
+    const drops=Array.from({length:n*19},()=>({
       y:random()*n,dx:between(-.98,.98),dy:between(-.69,.25),
-      life:between(.51,1),r:between(.013,.054)
+      life:between(.51,1),r:between(.009,.043)
     }))
     animate(652,t=>{
       const tip=out(2.25*t)*n
@@ -436,9 +469,9 @@ export function createFX(canvas,grid,bell) {
         const k=clamp(t*1.49-.23*j/n)
         const wave=Math.sin(j*2.9-t*12)*.21
         g.globalCompositeOperation='source-over'
-        stamp(g,'foam',j+25*t,wave*.3,j+.48,1.33,2.17,(1-k)**1.5)
+        stamp(g,'foam',j+25*t,wave*.3,j+.48,1.23,2.05,.87*(1-k)**1.55)
         g.globalCompositeOperation='lighter'
-        stamp(g,'foam',13+j+34*t,wave,j+.54,1.31,1.65,.75*(1-k)**1.78)
+        stamp(g,'foam',13+j+34*t,wave,j+.54,1.15,1.65,.33*(1-k)**1.78)
       }
       g.restore()
       for(const d of drops){
@@ -469,24 +502,24 @@ export function createFX(canvas,grid,bell) {
       }
       for(const j of jets){
         const dx=Math.cos(j.dir)*j.scale*front,dy=Math.sin(j.dir)*j.scale*front*.74
-        const size=radius*(.26+lift*.68)*(.58+power*.59)
+        const size=radius*(.22+lift*.61)*(.58+power*.59)
         const h=size*j.height*(1.25-.54*t)
         g.save()
         g.translate(dx,dy-t*.43)
         g.rotate(dx*.42)
-        stamp(g,'flame',j.phase+t*29,0,-h*.338,size*1.32,h,clamp(1.49-t*1.63)**1.4)
+        plume(g,j.phase+t*29,0,-h*.338,size*1.3,h,clamp(1.4-t*1.65)**1.4)
         g.restore()
       }
       g.globalCompositeOperation='lighter'
       glow(0,0,radius*1.28,'#ff430b',power**2*.63)
-      glow(0,0,radius*.87,'#ffb01a',power**4)
+      glow(0,0,radius*.87,'#ffb01a',.63*power**4)
       glow(0,0,radius*1.76,'#ffe893',power**5,.091)
-      stamp(g,'flame',32*t,0,-radius*.43,radius*1.35,radius*2.13,power**1.65)
+      plume(g,32*t,0,-radius*.38,radius*1.2,radius*1.99,.52*power**1.65)
       circle(0,0,front*1.13,'#ffbf66',power**3,.031,front*.91)
       g.restore()
     })
-    sparks({x,y},colors.gold,53,radius*1.17,32,'fire')
-    sparks({x,y},'#ff5815',29,radius*.97,143,'fire')
+    sparks({x,y},colors.gold,69,radius*1.13,32,'fire')
+    sparks({x,y},'#ff5815',45,radius*.94,143,'fire')
   }
 
   function collect(p) {
@@ -561,7 +594,7 @@ export function createFX(canvas,grid,bell) {
       y:p.y-.24+(end.y-p.y+.24)*t*t-Math.sin(Math.PI*t)*.69
     })
     const delay=n*26
-    sparks(p,colors.gold,17,.92,delay,'fire')
+    sparks(p,colors.gold,21,.83,delay,'fire')
     animate(373,t=>{
       for(let k=18;k>=0;k--){
         const q=path(Math.max(0,t-k*.012))
@@ -577,15 +610,14 @@ export function createFX(canvas,grid,bell) {
   // The heat runs up both edges, leaving the next move visible in the middle.
   function ignite(){
     if(!begin())return
-    const center={x:N/2,y:N/2}
-    seal(center,3.67,colors.gold)
+    // Keep the freshly refilled board readable during the three molten hands.
     for(const side of [0,N]){
       animate(860,t=>{
         const front=N*(1-out(t*1.53))
         const intensity=1-t*t
         glow(side,front,.77,'#ff8f21',intensity,1.88)
-        for(let j=0;j<14;j++){
-          const y=N-j*.5, u=(t-j*.022)*1.56
+        for(let j=0;j<16;j++){
+          const y=N-j*.45, u=(t-j*.021)*1.56
           if(u<=0||u>=1)continue
           const sway=.108*Math.sin(j*4.3+11*t)
           const x=side+sway+(side ? .09 : -.09)
@@ -616,8 +648,8 @@ export function createFX(canvas,grid,bell) {
     frame.runs.forEach(accent)
     for(const [i,id] of hits.entries()){
       const p=point(id)
-      const finish=grid.dataset.finish==='color'?enamelOf[before.board[id]]:grid.dataset.finish
-      impact(p,before.molten?colors.gold:glints[finish],strong,Math.min(i*9,64))
+      const color=before.molten?colors.gold:glints[enamelOf[before.board[id]]]
+      impact(p,color,strong,Math.min(i*8,60),depth,hits.length)
     }
     rays.forEach(stream)
     for (const {origin:id,width} of bursts) {
@@ -634,7 +666,7 @@ export function createFX(canvas,grid,bell) {
     if (bonds.some(b=>b.pair)) seal(origin,1.74,colors.gold,43)
     if(frame.after.charge>before.charge) collect(origin)
     if(strong) {
-      const amplitude=bonds.length>1 || bursts.length ? 3.8 : 1.9
+      const amplitude=bonds.length>1 || bursts.length ? 2.3 : 1.2
       board.animate([0,-1,.8,-.38,0].map(n=>({transform:'translate('+n*amplitude+'px,'+(Math.abs(n)*amplitude*.53)+'px)'})),{duration:188})
     }
   }

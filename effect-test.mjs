@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
 import cues from './name-cues.json' with {type:'json'}
-import { categories,exhibits } from './collection.js'
+import { categories,exhibits,enamelOf } from './collection.js'
 import { start, play, ring, chargeMax, vessels, switchExhibit } from './game.js'
 
 const safari=process.argv.includes('--webkit')
@@ -94,6 +94,8 @@ try {
   ]) {
     const game={...base,last}
     await setup(game)
+    roll()
+    const expectedPlay=play(game,a,b)
     assert.deepEqual(await page.locator('.bond.lit').evaluateAll(els=>els.map(el=>el.dataset.group)),Object.keys(last))
     await tap(a)
     await page.waitForFunction(()=>decoded===7)
@@ -101,15 +103,14 @@ try {
     if(name==='fire'){
       await page.waitForSelector('#sparks:not([hidden])')
       const settledSave=await read()
-      await page.tap('#finish [data-finish=gold]')
-      assert.deepEqual(await read(),{...settledSave,finish:'gold'})
+      assert.equal(settledSave.game.score,expectedPlay.state.score)
+      assert.equal(await page.locator('.piece img[src*="/gold/"]').count(),0)
     }
     await capture(name,samples)
     const spoken=await page.evaluate(()=>names)
-    const first=play(game,a,b).frames[0].runs[0].type
+    const first=expectedPlay.frames[0].runs[0].type
     assert.deepEqual(spoken[0],cues[first])
-    roll()
-    assert.deepEqual((await read()).game,play(game,a,b).state)
+    assert.deepEqual((await read()).game,expectedPlay.state)
   }
   // Reading the guide pauses the wick. Missing the bonus cannot spend heat.
   await setup(base)
@@ -188,6 +189,7 @@ try {
   assert.equal((await read()).game.charge,0)
   console.log('Manual redeal resets active bell, HUD, and next-match credit')
   await setup(base)
+  await page.tap('#preferences')
   await page.tap('#voice')
   await page.tap('#effects');await page.tap('#audio')
   await page.reload()
@@ -204,21 +206,25 @@ try {
   for (const i of pair) await tap(i)
   await settled()
   assert.deepEqual(await page.evaluate(()=>[samples.length,canvasShown]),[0,false])
+  await page.tap('#preferences')
   await page.tap('#voice')
+  await page.tap('#close')
   await page.tap('#hint')
   for(const i of await page.locator('.hinted').evaluateAll(nodes=>nodes.map(n=>+n.dataset.cell)))await tap(i)
   await settled()
   await page.waitForFunction(()=>names.length>0)
   assert(await page.evaluate(()=>samples.every(s=>s.seconds>30)))
+  await page.tap('#preferences')
   await page.tap('#audio');await page.tap('#effects')
-  await page.waitForSelector('#sparks:not([hidden])')
+  await page.tap('#close')
+  assert(await page.locator('#wind').isVisible())
   await page.emulateMedia({reducedMotion:'reduce'})
   await settled()
-  assert(await page.locator('#effects').isDisabled())
+  await page.waitForSelector('#effects:disabled',{state:'attached'})
+  assert(await page.locator('#wind').isHidden())
   const beforeStyle=await read()
-  for(const finish of ['gold','bronze']){
-    await page.tap('#finish [data-finish="'+finish+'"]')
-    assert.deepEqual(await read(),{...beforeStyle,finish})
+  {
+    assert.equal(await page.locator('.tile img[src*="/gold/"]').count(),0)
     await page.tap('#atlas')
     const visited=new Set()
     const slider=page.locator('.turn canvas')
@@ -230,12 +236,14 @@ try {
         img.loading='eager'
         return img.decode()
       })))
-      if(category==='酒器')await photo('collection-'+finish)
+      if(category==='酒器')await photo('collection-bronze')
       for(const key of objects){
         visited.add(key)
-        await page.locator('[data-object="'+key+'"]').tap()
+        const row=page.locator('[data-object="'+key+'"]')
+        await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+        await row.tap()
         await slider.waitFor({state:'visible'})
-        const file=(finish==='gold'?'gold/':'')+vessels[key][3]
+        const file=vessels[key][3]
         assert.equal(await page.getAttribute('.turn img','src'),'/relic/'+file)
         assert(loaded.has('/spin/'+file),file+' turntable not requested')
         const front=await slider.evaluate(c=>c.toDataURL())
@@ -245,8 +253,9 @@ try {
         await slider.press('Home')
         await slider.press('ArrowLeft')
         assert.equal(await slider.getAttribute('aria-valuenow'),'342')
-        if(key==='敦' && finish==='gold'){
+        if(key==='敦'){
           await page.evaluate(()=>names.length=0)
+          assert(await page.locator('.hear svg use').evaluate(el=>el.getBBox().width>0))
           await page.tap('.hear')
           await page.waitForFunction(()=>names.length>0)
           assert.deepEqual(await page.evaluate(()=>names[0]),cues[key])
@@ -258,18 +267,18 @@ try {
           await page.mouse.move(x+width*.75,y+width/2,{steps:6})
           await page.mouse.up()
           assert.equal(await slider.getAttribute('aria-valuenow'),'162')
-          await photo('turn-'+finish)
+          await photo('turn-bronze')
         }
         await page.locator('.specimen .buttons button').tap()
         assert(await page.locator('.atlas').isVisible())
       }
     }
     assert.equal(visited.size,60)
-    console.log(finish,'rotated',visited.size)
+    console.log('Bronze turntables',visited.size)
     await page.tap('#close')
   }
   await page.emulateMedia({reducedMotion:'no-preference'})
-  await page.tap('#finish [data-finish=color]')
+  await page.waitForSelector('#effects:enabled',{state:'attached'})
   for(const [index, exhibit] of exhibits.entries()){
     await page.tap('#tour')
     await page.tap('.shows [data-exhibit="'+index+'"]')
@@ -282,6 +291,15 @@ try {
     await page.evaluate(()=>Promise.all(document.getElementById('grid').getAnimations().map(anim=>anim.finished)))
     const colors=await page.locator('.piece').evaluateAll(p=>new Set(p.map(t=>getComputedStyle(t,'::before').backgroundImage)).size)
     assert.equal(colors,6)
+    const inlays=await page.locator('.piece').evaluateAll(nodes=>nodes.map(el=>({
+      backing:getComputedStyle(el,'::before').backgroundImage,
+      finish:getComputedStyle(el.querySelector('img')).filter,src:el.querySelector('img').getAttribute('src')
+    })))
+    for(const [i,item] of inlays.entries()){
+      assert.ok(item.backing.endsWith('plaque-'+enamelOf[saved.game.board[i]]+'.svg")'))
+      assert.equal(item.src,'/relic/'+vessels[saved.game.board[i]][3])
+      assert.doesNotMatch(item.finish,/hue-rotate|sepia|grayscale/)
+    }
     await photo('show-'+(index+1))
   }
   const beforeDemo=await read()
@@ -298,6 +316,7 @@ try {
   await settled()
   assert.deepEqual(await read(),beforeDemo)
   assert.deepEqual(await page.locator('.tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.type)),beforeDemo.game.board)
+  await page.tap('#preferences')
   await page.tap('#help')
   await page.tap('#showDemo')
   await page.waitForSelector('#sparks:not([hidden])')
@@ -319,16 +338,20 @@ try {
       if(document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth) problems.push('overflow')
       const overlap=(a,b)=>Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1 &&
         Math.min(a.right,b.right)>Math.max(a.left,b.left)+1
-      for(const s of ['h1','#help','#audio','#voice','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#hearth','#message','footer','.release','#finish']){
+      for(const s of ['h1','#preferences','#theater','.ledger','.hud','#bell','.idol','.plate','#grid','#hearth','#message','footer']){
         const r=rect(s)
         if(r.width && (r.top< -1 || r.left< -1 || r.right>innerWidth+1 || r.bottom>innerHeight+1)) problems.push(s+' clipped')
       }
-      for(const a of ['h1','#help','#audio','#voice','#effects']) for(const b of ['.ledger','#bell','.hud','.idol']){
+      for(const a of ['h1','#preferences','#theater']) for(const b of ['.ledger','#bell','.hud','.idol']){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }
-      for(const [a,b] of [['#hearth','#grid'],['#hearth','#message'],['#hearth','footer'],['#tour','.stats span'],['.stats span','#bell'],['#score','#bell'],['#tour','#bell'],['.plate','#grid'],['.release','footer'],['#voice','h1'],['#effects','h1'],['#help','h1'],
-        ['#finish','footer'],['#finish','.release'],['#finish','#grid'],['#finish','#help'],['#finish','.idol']]){
+      for(const [a,b] of [['#hearth','#grid'],['#hearth','#message'],['#hearth','footer'],['#tour','.stats span'],['.stats span','#bell'],['#score','#bell'],['#tour','#bell'],['.plate','#grid'],['#preferences','h1'],['#theater','h1'],['#preferences','#theater']]){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
+      }
+      for (const selector of ['#theater','#preferences','#tour','#bell','#atlas','#hearth','.tile','.bond']) {
+        const el=document.querySelector(selector)
+        const {x,y,width,height}=rect(selector)
+        if(!el.contains(document.elementFromPoint(x+width/2,y+height/2)))problems.push(selector+' unreachable')
       }
       return problems
     })

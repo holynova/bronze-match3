@@ -11,16 +11,22 @@ export function stamp(g,name,frame,x,y,w,h,alpha=1){
   if(!image.naturalWidth || alpha<=0) return
   const sw=image.naturalWidth/nx, sh=image.naturalHeight/ny
   const i=Math.floor(frame)%(nx*ny)
-  g.globalAlpha=Math.min(1,alpha)
+  // Dust is a set of independent silhouettes. Water and flame are sequences.
+  const f=name==='dust'?0:frame-Math.floor(frame)
+  const a=Math.min(1,alpha)
+  g.globalAlpha=a*(1-f)
   g.drawImage(image,(i%nx)*sw+1,Math.floor(i/nx)*sh+1,sw-2,sh-2,x-w/2,y-h/2,w,h)
+  if(f){
+    const j=(i+1)%(nx*ny)
+    g.globalAlpha=a*f
+    g.drawImage(image,(j%nx)*sw+1,Math.floor(j/nx)*sh+1,sw-2,sh-2,x-w/2,y-h/2,w,h)
+  }
 }
 
 // The brazier hides the bottom of its flame. Floating flames need a soft
 // base instead, so feather each atlas frame once at the smaller display size.
 const plumes=[]
-export function plume(g,frame,x,y,w,h,alpha){
-  const i=Math.floor(frame)%48
-  if(!sheets.flame.image.naturalWidth || alpha<=0)return
+function flameFrame(i){
   if(!plumes[i]){
     const c=document.createElement('canvas')
     c.width=96;c.height=128
@@ -34,8 +40,17 @@ export function plume(g,frame,x,y,w,h,alpha){
     ctx.fillRect(0,0,96,128)
     plumes[i]=c
   }
-  g.globalAlpha=alpha
-  g.drawImage(plumes[i],x-w/2,y-h/2,w,h)
+  return plumes[i]
+}
+export function plume(g,frame,x,y,w,h,alpha){
+  if(!sheets.flame.image.naturalWidth || alpha<=0)return
+  const i=Math.floor(frame)%48,f=frame-Math.floor(frame)
+  g.globalAlpha=alpha*(1-f)
+  g.drawImage(flameFrame(i),x-w/2,y-h/2,w,h)
+  if(f){
+    g.globalAlpha=alpha*f
+    g.drawImage(flameFrame((i+1)%48),x-w/2,y-h/2,w,h)
+  }
 }
 
 function light(){
@@ -55,6 +70,10 @@ export function createWind(canvas){
   const ctx=canvas.getContext('2d')
   if(!ctx)return {enable(){},reset(){},gust(){}}
   const sun=light(), lamp=document.querySelector(".brazier")
+  const dialog=document.querySelector('dialog'),main=document.querySelector('main')
+  // Keep the slow dust bank small. Sparks and brazier flames move independently.
+  const haze=document.createElement('canvas'),dust=haze.getContext('2d')
+  let hazeTime=-Infinity,gridBounds
   let w,h,fires=[],raf,enabled=false,last=0,seed=7913,kick=0,when=-2400
   const rng=()=>((seed=Math.imul(seed,16807)>>>0)/4294967296)
   const grains=Array.from({length:540},()=>[rng(),rng(),rng(),rng()])
@@ -64,6 +83,12 @@ export function createWind(canvas){
     const scale=Math.min(1.6,devicePixelRatio,1480/Math.max(w,h,1))
     canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
     ctx.setTransform(scale,0,0,scale,0,0)
+    const ratio=Math.min(.6,580/Math.max(w,h,1))
+    haze.width=Math.ceil(w*ratio)
+    haze.height=Math.ceil(h*ratio)
+    dust.setTransform(ratio,0,0,ratio,0,0)
+    hazeTime=-Infinity
+    gridBounds=document.getElementById('grid').getBoundingClientRect()
     fires=[...document.querySelectorAll('.brazier')].map(img=>img.getBoundingClientRect()).filter(r=>r.width)
     if(!fires.length){
       const nav=document.querySelector('nav').getBoundingClientRect()
@@ -74,23 +99,29 @@ export function createWind(canvas){
   }
   // Bound the render rate and pause entirely behind a modal or a hidden page.
   function tick(now){
-    if(!enabled || document.hidden || document.querySelector('dialog[open]'))return
+    if(!enabled || document.hidden || dialog.open)return
     raf=requestAnimationFrame(tick)
-    if(now-last<32)return
+    if(now-last<10.5)return
     last=now
     const t=now*.001
-    const molten=document.querySelector('main').classList.contains('molten')
+    const molten=main.classList.contains('molten')
     const impulse=(molten ? .77 : 0)+kick*Math.exp(-Math.max(0,now-when)/535)
     const wind=t+.73*Math.sin(.84*t)-impulse*.45
     ctx.clearRect(0,0,w,h)
     ctx.globalCompositeOperation='source-over'
-    for(let i=0;i<14;i++){
-      const u=(.619*i+wind*(.032+(i%4)*.013))%1
-      const x=w*(1.66*u-.33)
-      const y=h*(.64+(i%5)*.078+.036*Math.sin(2.7*x/w+3*i-t))
-      const opacity=Math.sin(Math.PI*u)*(.28+impulse*.38)
-      stamp(ctx,'dust',i,x,y,w*(.51+i%3*.19),h*(.13+(i%4)*.083),opacity)
+    if(now-hazeTime>=46){
+      hazeTime=now
+      dust.clearRect(0,0,w,h)
+      for(let i=0;i<14;i++){
+        const u=(.619*i+wind*(.032+(i%4)*.013)+1)%1
+        const x=w*(1.66*u-.33)
+        const y=h*(.64+(i%5)*.078+.036*Math.sin(2.7*x/w+3*i-t))
+        const opacity=Math.sin(Math.PI*u)*(.21+impulse*.32)
+        stamp(dust,'dust',i,x,y,w*(.51+i%3*.19),h*(.13+(i%4)*.083),opacity)
+      }
     }
+    ctx.globalAlpha=1
+    ctx.drawImage(haze,0,0,w,h)
     ctx.globalCompositeOperation='lighter'
     for(const [i,r] of fires.entries()){
       const x=r.left+r.width*.5, y=r.top+r.height*.096, d=r.width
@@ -107,8 +138,8 @@ export function createWind(canvas){
       stamp(ctx,'flame',t*29+i*23,x,y-d*energy*.63,d*1.1,d*energy*1.43)
       ctx.globalCompositeOperation='lighter'
       stamp(ctx,'flame',t*35+i*15+20,x-.096*d,y-.395*d,d*.92,d*.92,.52)
-      for(let j=0;j<52;j++){
-        const [a,b,c,s]=grains[j+i*52]
+      for(let j=0;j<74;j++){
+        const [a,b,c,s]=grains[j+i*74]
         const u=(a+t*(.37+.55*b))%1
         const px=x+d*((c-.5)*.71+u*(.22+.16*Math.sin(t*3+s*30+u*5)))
         const py=y-d*u*(1+1.03*s)
@@ -119,12 +150,13 @@ export function createWind(canvas){
         if(s>.6)ctx.drawImage(sun,px-size*3,py-size*3,size*7,size*7)
       }
     }
-    const count=w>900?grains.length:208
+    const count=w>900?grains.length:292
     for(let i=0;i<count;i++){
       const [a,b,c,s]=grains[i]
       const x=w*((a+wind*(.015+.089*s)+.05*Math.cos(t*1.4+c*30)+1)%1)
       const y=h*((i%4===0?b:.5+.54*Math.sqrt(b))+.03*Math.sin(.9*x/h+t*.87+c*30))
-      const sz=.42+.91*c
+      if(x>gridBounds.left&&x<gridBounds.right&&y>gridBounds.top&&y<gridBounds.bottom)continue
+      const sz=.38+.85*c
       ctx.globalAlpha=(.16+.28*s+.13*Math.sin(3*t+s*50))*(1+impulse*.55)
       ctx.fillStyle='#ffc465'
       ctx.fillRect(x,y,sz*(1+s+impulse*4),sz)

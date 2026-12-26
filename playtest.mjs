@@ -48,18 +48,20 @@ try {
       assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight && document.documentElement.scrollWidth<=innerWidth))
       return s
     }
-    const checkFinish = async name=>{
-      await page.waitForFunction(finish=>{
+    const checkBronze = async labels=>{
+      await page.waitForFunction(()=>{
         const images=document.querySelectorAll('.piece img,#bell img')
         return images.length===50 && [...images].every(img=>img.complete && img.naturalWidth &&
-          img.currentSrc.includes('/gold/')===(finish==='gold'))
-      },name)
-      assert.equal(await page.getAttribute('#grid','data-finish'),name)
-      assert.equal(await page.locator('#finish [aria-pressed=true]').getAttribute('data-finish'),name)
+          !img.currentSrc.includes('/gold/') && !/hue-rotate|sepia|grayscale/.test(getComputedStyle(img).filter))
+      })
+      assert.equal(await page.locator('.piece span:visible').count(),labels?49:0)
+      assert.equal(await page.getAttribute('#labels','aria-pressed'),String(labels))
     }
-    const chooseFinish = async name=>{
-      await press('#finish button[data-finish="'+name+'"]')
-      await checkFinish(name)
+    const toggleLabels = async enabled=>{
+      await press('#preferences')
+      await press('#labels')
+      await press('#close')
+      await checkBronze(enabled)
     }
     const swap = async(src,dst,drag=false)=>{
       if(drag && !touch) {
@@ -89,22 +91,23 @@ try {
     let s=await verify()
     assert.equal(s.target,firstTarget)
     assert.equal(await page.locator('#charge i').count(),chargeMax)
-    await checkFinish('color')
+    await checkBronze(false)
     assert.equal(await page.title(),'青铜三消')
     assert.equal(await page.locator('h1 img').getAttribute('alt'),'青铜三消')
     assert.equal(await page.getAttribute('#voice','aria-pressed'),'true')
     await picture('game')
     await press(cell(0))
-    await chooseFinish('gold')
+    await toggleLabels(true)
     assert.equal(await page.locator('.tile.selected').getAttribute('data-cell'),'0')
     assert.deepEqual(await verify(),s)
     await press(cell(0))
-    await picture('gold')
+    await picture('labels')
+    await press('#preferences')
     await press('#audio')
     await press('#help')
     await press('#resume')
     await press('#atlas')
-    assert.equal(await page.locator('.atlas img[src^="/relic/gold/"]').count(),6)
+    assert.equal(await page.locator('.atlas img[src^="/relic/"]:not([src*="/gold/"])').count(),6)
     await picture('atlas-v2')
     await press('[data-category="乐器"]')
     await press('[data-object="铜鼓"]')
@@ -136,12 +139,12 @@ try {
     assert.deepEqual(await page.evaluate(()=>badMotions),[])
     s=await suggested('[data-group="水器"]')
     assert(s.last.水器 && !s.charge)
-    await chooseFinish('bronze')
+    await toggleLabels(false)
     assert.deepEqual(await verify(),s)
     await picture('water')
     s=await suggested('[data-group="水器"]')
     assert(s.charge>0)
-    await chooseFinish('gold')
+    await toggleLabels(true)
     assert.deepEqual(await verify(),s)
     const points = [s.score]
     let upgraded=false, rang=false, exhausted=false
@@ -152,7 +155,7 @@ try {
         assert.equal(await read('#tour'),'钟鼓齐鸣')
         assert.match(await read('[data-up="水器"] strong'),/青龙 · 酒器/)
         assert.match(await read('[data-up="水器"] small'),/20 → \+30/)
-        assert.equal(await page.locator('.duo img[src^="/relic/gold/"]').count(),6)
+        assert.equal(await page.locator('.duo img[src^="/relic/"]:not([src*="/gold/"])').count(),6)
         await picture('reward')
         await press('[data-up="水器"]')
         s=await verify()
@@ -198,13 +201,14 @@ try {
     }
     assert(upgraded && rang && exhausted && s.stars>=1)
     await page.reload()
-    await checkFinish('gold')
+    await checkBronze(true)
     assert.deepEqual(await verify(),s)
     await press('#shuffle')
     const newBoard=await verify()
     assert.notDeepEqual(s.board,newBoard.board)
     assert.deepEqual({...s,board:newBoard.board,embers:newBoard.embers,last:{},charge:0,fever:0,echo:null},newBoard)
     assert.equal(await page.locator('.lit,.echo,#charge .on,#hearth.pursuit').count(),0)
+    await press('#preferences')
     await press('#help')
     await press('#newGame')
     await press('#confirmNew')
@@ -223,9 +227,9 @@ try {
     // Load a pre-balance save. Keep earned ranks and the current board.
     const legacy={...fresh,score:1200,target:1500,levels:{水器:9,兵器:0,食器:0},stars:8}
     for(const field of ['exhibit','heat','embers','molten','inscribed'])delete legacy[field]
-    await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game})),legacy)
+    await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game,finish:'gold'})),legacy)
     await page.reload()
-    await checkFinish('color')
+    await checkBronze(false)
     assert.deepEqual(await verify(),restore({...legacy,target:firstTarget}))
     await press('#forge')
     assert(await page.locator('[data-up="水器"]').isDisabled())

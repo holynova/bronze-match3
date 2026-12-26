@@ -1,14 +1,14 @@
 # 青铜三消
 
-[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.7.0
+[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.8.0
 
 在「钟鼓齐鸣」先消一组钟，再消一组铜鼓。两件乐器先后奏响，白虎就会横扫一行。点关卡牌或展名，可随时换到另一个主题展。
 
 [公开版 v0.3.1](https://bronze-match3.xiaosang.cc/) · [观看公开版演示](https://bronze-match3.xiaosang.cc/?demo=fx)
 
-![钟鼓齐鸣展中，消除爵和钟后，青龙和白虎亮起](assets/screenshot.png)
+![开席沃盥展中的六种青铜器与彩色底板](assets/screenshot.png)
 
-[青铜](assets/bronze.png) · [吉金](assets/gold.png) · [器名朗读与三神实机短片](assets/bronze-match3.mp4) · [手机画面](assets/mobile.png)
+[手机画面](assets/mobile.png) · [显示器名](assets/labels.png) · [本机三神演示](http://localhost:5198/?demo=fx) · [旧版 v0.7.0 实机短片](assets/bronze-match3.mp4)
 
 ## 先试一局
 
@@ -46,15 +46,15 @@
 
 器形和用途参考[济宁博物馆的青铜器介绍](https://www.jiningmuseum.com/list/article_details.do?articleId=6890)。乐器资料见[中国国家博物馆的编铙](https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247351.shtml)和[故宫博物院的勾鑃](https://www.dpm.org.cn/lemmas/243994.html)。车马配件参考[故宫的车軎](https://www.dpm.org.cn/collection/bronze/233246.html)和[湖北省文旅厅的马具介绍](https://wlt.hubei.gov.cn/bmdt/xydt/202512/t20251226_5842545.shtml)，量衡器参考国博的[铜权](https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247418.shtml)和[铜量](https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247417.shtml)。
 
-## 多色、青铜与吉金
+## 认器形，看底板
 
-新玩家默认使用「多色」。每展的六件器物各有一种颜色，同一件器物跨展保持原色。图鉴保留青铜原貌。喜欢铜绿或暖金色时，点桌面右上角、手机左下角的「青铜」或「吉金」。切配色不影响棋盘、得分和连击。旧存档沿用上次配色。
+棋盘和图鉴中的器物都保留铜绿。开席沃盥展里，盘配蓝色圆形，匜配碧绿方形，戈配朱红盾形，剑配紫色菱形，豆配琥珀六角形，鼎配银灰花形。同一件器物换展后仍用原来的底板。旧存档会保留棋局与进度，统一使用这套底板。
 
-同一套材质中，靠轮廓找同名器物。盘有双耳和放射纹，匜的一端伸出长流，豆的浅盘下有高柄。
+点一下棋子，棋盘下方就会出现器名、拼音和用途。想在每枚棋子上都看到器名，可以打开右上角设置里的「在棋盘上显示器名」。
 
 ## 听器名
 
-消除时会朗读器名。点顶部「文」可单独开关朗读，旁边的扬声器控制音效。连消按顺序播报，每手同名只读一次，神像技能扫到的其他棋子不报。开始下一手就跳过还没读的旧名字。想再听一次，打开「图鉴」，点器物详情里的拼音。
+消除时会朗读器名。右上角设置中可以分别开关朗读、音效与粒子特效。连消按顺序播报，每手同名只读一次，神像技能扫到的其他棋子不报。开始下一手就跳过还没读的旧名字。想再听一次，打开「图鉴」，点器物详情里的拼音。
 
 ## 交换与换盘
 
@@ -80,7 +80,7 @@
 
 每手羁绊为编钟蓄一格，满五格可鸣钟。随后两手首轮消除得分翻倍，换类还能叠加钟记住的技能。自动连消保留羁绊。
 
-步数不限。得分达标可领铜星，强化提高加分，范围取决于搭配。界面使用中文。点击棋子可看拼音和用途，「图鉴」收录六十种器物与器件。「？」里的特效演示不影响棋局。
+步数不限。得分达标可领铜星，强化提高加分，范围取决于搭配。界面使用中文。点击棋子可看拼音和用途，「图鉴」收录六十种器物与器件。点顶部「演示」可以观看三神出招，不影响棋局。
 
 点击「分享」可保存水器搭配图。扫码进入游戏，棋盘与存档不会分享出去。
 
@@ -99,7 +99,7 @@ pnpm dev
 
 ## 存档与素材
 
-进度、配色、朗读、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。刷新后火种、熔金余下手数和铭印都保留，4 秒追火机会随页面关闭结束。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 60 张主图和 1,200 帧旋转图。纹饰按游戏画面简化。神像、场景、边框和新版题字由内置 OpenAI 图像生成工具制作。沿用 Sound 制作的六段音效，Web Audio 合成出招风声和鼓点。文字使用系统字体。项目代码尚未指定开源许可证。
+进度、器名显示、朗读、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。刷新后火种、熔金余下手数和铭印都保留，4 秒追火机会随页面关闭结束。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 60 张主图和 1,200 帧旋转图。纹饰按游戏画面简化。神像、场景、边框和新版题字由内置 OpenAI 图像生成工具制作。沿用 Sound 制作的六段音效，Web Audio 合成出招风声和鼓点。文字使用系统字体。项目代码尚未指定开源许可证。
 
 器名使用 Chen Wang 和 Hugo Pierre Lopez 的 [Audio-CMN](https://github.com/hugolpz/audio-cmn) 普通话音节录音。剪辑、调速和拼接后的音频沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，详见[录音署名](public/sound/credits.txt)。需要重建时，安装 FFmpeg，运行 `node tools/names.mjs <Audio-CMN 的 64k/syllabs 目录>`。
 
@@ -116,4 +116,4 @@ node tools/sprites.mjs
 node tools/elements.mjs
 ```
 
-两个工程和透明 PNG 分别写入 `../atelier/exhibition/bronze/` 和 `../atelier/exhibition/gold/`。可选的 `--finish props` 用于单独渲染道具，无需 `--spin`。脚本会跳过已有 PNG。重渲染时请给每条 Blender 命令加上相同的 `--out 新目录`，再用 `node tools/sprites.mjs 新目录` 打包。没有原画时会保留仓库内的神像、边框和场景。`tools/elements.mjs` 用程序生成火焰、水花与沙尘图集。
+两个工程和透明 PNG 分别写入 `../atelier/exhibition/bronze/` 和 `../atelier/exhibition/gold/`。可选的 `--finish props` 用于单独渲染道具，无需 `--spin`。脚本会跳过已有 PNG。重渲染时请给每条 Blender 命令加上相同的 `--out 新目录`，再用 `node tools/sprites.mjs 新目录` 打包。没有原画时会保留仓库内的神像、边框和场景。`tools/elements.mjs` 用程序生成火焰、水花与沙尘图集。运行 `node tools/plaques.mjs` 可单独重建六种 SVG 底板。

@@ -1,14 +1,14 @@
 # Bronze Match 3 · 青铜三消
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.7.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.8.0
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
 [Play the public build v0.3.1](https://bronze-match3.xiaosang.cc/) · [Try the public demo](https://bronze-match3.xiaosang.cc/?demo=fx)
 
-![Wine vessels, bells, drums and food vessels on the second board](assets/screenshot.png)
+![Six bronze pieces on shaped backings in the first exhibition](assets/screenshot.png)
 
-[Patina](assets/bronze.png) · [Gold](assets/gold.png) · [Watch the guardians and hear the names](assets/bronze-match3.mp4) · [Mobile view](assets/mobile.png)
+[Mobile view](assets/mobile.png) · [Name labels](assets/labels.png) · [Local effects demo](http://localhost:5198/?demo=fx) · [Earlier v0.7.0 video](assets/bronze-match3.mp4)
 
 ## Chase fire and collect inscriptions
 
@@ -29,15 +29,15 @@ Each exhibition puts six pieces on the board in three pairs. In **钟鼓齐鸣**
 
 The guide covers sixty bronzes and fittings in eight categories. Filter by water, food, wine, music, weapons, chariot and horse fittings, tools or daily life. Each object links to its playable exhibitions. The groups bring together pieces from different places and eras. The [Chinese guide](README.zh-CN.md#十二个主题展) includes museum references on vessel shapes, instruments and fittings.
 
-## Choose a finish
+## Recognize each bronze
 
-New players start in **多色**. Each exhibition has six distinct colors. A bronze keeps its color when it appears in another exhibition. The guide shows its original patina. Choose **青铜** for green patina or **吉金** for warm gold at the top right on desktop or bottom left on phones. A change keeps your board, score and current bond. Existing saves keep their finish.
+Every bronze keeps its green patina on the board and in the guide. The first exhibition uses a blue circle for 盘, a jade square for 匜, a red shield for 戈, a violet diamond for 剑, an amber hexagon for 豆 and a silver rosette for 鼎. A piece keeps its backing across exhibitions. Older saves use the new artwork and retain the current board and progress.
 
-Look for the twin handles and sun motif on a **盘**, the long spout of an **匜** and the tall stem of a **豆**.
+Select a piece to read its name, pinyin and purpose. Open the settings at the top right and turn on **在棋盘上显示器名** to label all pieces.
 
 ## Hear each name
 
-Use **文** at the top to toggle spoken names independently of sound effects. Matches and cascades announce each name once per move. Objects swept away by a guardian alone stay silent. Starting another match skips any names still waiting to play. Select an object in **图鉴** and tap its pinyin to hear it again.
+The top-right settings menu has independent switches for spoken names, sound and particle effects. Matches and cascades announce each name once per move. Objects swept away by a guardian alone stay silent. Starting another match skips any names still waiting to play. Select an object in **图鉴** and tap its pinyin to hear it again.
 
 ## Swaps and fresh boards
 
@@ -65,7 +65,7 @@ Each move that activates a bond charges the bell once. Ring it at five charges. 
 
 There is no move limit. Reach score targets to earn bronze stars. Upgrades add points while the pairing determines the area cleared.
 
-The game uses Chinese labels. Select a piece to see its pinyin and purpose. **图鉴** opens the illustrated guide to sixty objects. **？** replays the effects without changing your game.
+The game uses Chinese labels. Select a piece to see its pinyin and purpose. **图鉴** opens the illustrated guide to sixty objects. **演示** replays the effects without changing your game.
 
 **分享** makes a picture card showing how the two water vessels work together. The QR code opens the game without sharing your saved board.
 
@@ -84,7 +84,7 @@ Open the address Vite prints. Append `?tour=1` for the exhibition picker, or add
 
 ## Data and artwork
 
-Progress, finish, speech, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. Reloading preserves embers, remaining Molten Gold moves and stamps. The four-second bonus window expires when you reload. The public site uses Umami for usage statistics. Blender Cycles renders sixty models in each finish, with a still and twenty turntable frames per object. The guardians, scenery, border and new lettering were made with built-in OpenAI image generation. Sound provided six effects. Web Audio adds drum hits and a sweep of wind to each cast. The game uses system fonts. The code has no specified open-source license.
+Progress, name labels, speech, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. Reloading preserves embers, remaining Molten Gold moves and stamps. The four-second bonus window expires when you reload. The public site uses Umami for usage statistics. Blender Cycles renders sixty models in each finish, with a still and twenty turntable frames per object. The guardians, scenery, border and new lettering were made with built-in OpenAI image generation. Sound provided six effects. Web Audio adds drum hits and a sweep of wind to each cast. The game uses system fonts. The code has no specified open-source license.
 
 The names use Mandarin syllables recorded for [Audio-CMN](https://github.com/hugolpz/audio-cmn) by Chen Wang and Hugo Pierre Lopez. The edited audio retains the [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). See [recording credits](public/sound/credits.txt). To rebuild the clips and timing index, install FFmpeg and run `node tools/names.mjs /path/to/audio-cmn/64k/syllabs`.
 
@@ -101,4 +101,4 @@ node tools/sprites.mjs
 node tools/elements.mjs
 ```
 
-The scenes and transparent PNGs go into `../atelier/exhibition/bronze/` and `../atelier/exhibition/gold/`. Use `--finish props` without `--spin` to render the separate props. Blender skips existing PNGs. For a fresh render, add the same `--out DIR` to each Blender invocation after the argument separator, then run `node tools/sprites.mjs DIR`. Without the original paintings, the packer keeps the included guardians, border and scenery. The last command bakes animated flame, foam and dust textures.
+The scenes and transparent PNGs go into `../atelier/exhibition/bronze/` and `../atelier/exhibition/gold/`. Use `--finish props` without `--spin` to render the separate props. Blender skips existing PNGs. For a fresh render, add the same `--out DIR` to each Blender invocation after the argument separator, then run `node tools/sprites.mjs DIR`. Without the original paintings, the packer keeps the included guardians, border and scenery. The last command bakes animated flame, foam and dust textures. Run `node tools/plaques.mjs` to rebuild the six SVG backings separately.

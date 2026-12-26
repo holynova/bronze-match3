@@ -24,13 +24,8 @@
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-9q5 6 0 12"/></symbol>
-    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
-    <symbol id="i-voice" viewBox="0 0 24 24"><path d="M3 7h10M8 4v3M11 7Q10 15 3 19m2-9q2 5 7 8M16 9q3 3 0 6m3-9q5 6 0 12"/></symbol>
-    <symbol id="i-silent" viewBox="0 0 24 24"><path d="M3 7h10M8 4v3M11 7Q10 15 3 19m2-9q2 5 7 8m4-8 5 5m0-5-5 5"/></symbol>
-    <symbol id="i-help" viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 7 4.6c-2 1-2 1.8-2 2.4M12 20v-.4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
     <symbol id="i-effects" viewBox="0 0 24 24"><path d="m14.5 2-11 12h7.7L9.8 22 21 9.7h-8.1z"/></symbol>
-    <symbol id="i-quiet" viewBox="0 0 24 24"><path d="m10 7 4-5-1.2 8H20l-2.7 3M7 10l-3.5 4h7.7L10 22l5-6M3 3l18 18"/></symbol>
     <symbol id="i-water" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M16 1C14 8 5 14 5 20a11 11 0 0 0 22 0C27 13 20 10 16 1ZM9 17c0 5 4 9 9 10-6 2-12-3-9-10Z"/></symbol>
     <symbol id="i-blade" viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><path id="saber" d="M2 2l6 2 17 17 3-3 2 2-4 4 5 5-2 2-5-5-4 4-2-2 3-3L4 8z"/><path d="m30 2-6 2-7 7 4 4 7-7ZM11 17l-4 4-3-3-2 2 4 4-5 5 2 2 5-5 4 4 2-2-3-3 4-4z"/></g></symbol>
     <symbol id="i-feast" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M2 14h28c-2 9-8 12-14 12S4 23 2 14Zm8 13h12v3H10z"/><path d="M10 10c-4-4 3-4 0-8m6 8c-4-4 3-4 0-8m6 8c-4-4 3-4 0-8"/></symbol>
@@ -43,16 +38,15 @@
   <header>
     <h1><img src="/relic/title.webp" alt="青铜三消"></h1>
     <div class="utility">
-      <button class="round" id="audio" aria-label="关闭音效"><svg><use href="#i-sound"/></svg></button>
-      <button class="round" id="effects" aria-label="关闭特效"><svg><use href="#i-effects"/></svg></button>
-      <button class="round" id="voice" aria-label="关闭器名朗读"><svg><use href="#i-voice"/></svg></button>
-      <button class="round" id="help" aria-label="玩法说明" title="玩法说明"><svg><use href="#i-help"/></svg></button>
+      <button id="theater" title="演示三神与鸣钟" data-umami-event="demo_play"><svg viewBox="0 0 24 24"><path d="M7 4l12 8-12 8Z" fill="currentColor" stroke="none"/></svg>演示</button>
+      <button id="preferences" aria-haspopup="dialog" aria-label="游戏设置与玩法" title="设置与玩法">
+        <svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+      </button>
     </div>
   </header>
   <main>
     <section class="hud" aria-label="分数与鸣钟">
       <div class="ledger">
-        <i class="mount" aria-hidden="true"></i>
         <button id="stage" aria-haspopup="dialog"></button>
         <div class="scoreboard">
           <div class="stats"><button id="tour" aria-haspopup="dialog"></button><span>目标 <b id="target"></b></span></div>
@@ -61,8 +55,7 @@
         </div>
       </div>
       <button id="bell">
-        <i class="mount" aria-hidden="true"></i>
-        <img alt="" data-v="钟" decoding="sync">
+        <img alt="" data-v="钟" src="/relic/bell.webp" decoding="sync">
         <span><strong id="bellTitle"></strong><small id="bellHint"></small><span id="charge"></span></span>
       </button>
     </section>
@@ -77,7 +70,7 @@
       <b></b><em></em><span class="chase">追火 +1</span>
       <span class="wick"></span>
     </button>
-    <div id="message" aria-live="polite"></div>
+    <div id="status"><div id="message" aria-live="polite"></div><div id="notice" aria-hidden="true"></div></div>
     <footer>
       <button id="forge"><img alt="" src="/relic/forge.webp">强化<span id="balance"></span></button>
       <button id="hint"><img alt="" src="/relic/lantern.webp">提示</button>
@@ -85,22 +78,26 @@
       <button id="atlas"><img alt="" src="/relic/book.webp">图鉴<span id="album"></span></button>
     </footer>
   </main>
-  <div class="extras">
-    <div id="finish" role="group" aria-label="棋子配色">
-      <button data-finish="color" aria-pressed="true" title="多色 · 同名器物同色">多色</button>
-      <button data-finish="bronze" aria-pressed="false" title="青铜绿">青铜</button>
-      <button data-finish="gold" aria-pressed="false" title="吉金色">吉金</button>
-    </div>
-    <aside class="release" aria-label="游戏信息">
-      <a href="https://github.com/holynova/bronze-match3" rel="noopener noreferrer" target="_blank" data-umami-event="repo_open">GitHub</a>
-      <button id="theater" data-umami-event="demo_play">演示</button>
-      <button id="share">分享</button>
-      <span>v0.7.0</span>
-    </aside>
-  </div>
   <noscript>请启用 JavaScript 后重新载入游戏。</noscript>
   <dialog aria-labelledby="title">
     <button class="round" id="close" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+    <section id="options" hidden>
+      <h2 id="optionsTitle">游戏设置</h2>
+      <div class="preferences">
+        <button id="audio"><span>游戏音效</span><i></i></button>
+        <button id="voice"><span>消除时朗读器名</span><i></i></button>
+        <button id="effects"><span>粒子特效</span><i></i></button>
+        <button id="labels"><span>在棋盘上显示器名</span><i></i></button>
+      </div>
+      <div class="buttons">
+        <button id="help">玩法说明</button>
+        <button id="share">分享游戏</button>
+      </div>
+      <aside class="release">
+        <a href="https://github.com/holynova/bronze-match3" rel="noopener noreferrer" target="_blank" data-umami-event="repo_open">GitHub</a>
+        <span>青铜三消 · v0.8.0</span>
+      </aside>
+    </section>
     <div id="sheet"></div>
   </dialog>
   <script type="module" src="/ui.js"></script>
