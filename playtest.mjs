@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
-import { options, validSave, chargeMax, bellHands, firstTarget } from './game.js'
+import { options, restore, validSave, chargeMax, bellHands, firstTarget } from './game.js'
 
 const safari = process.argv.includes('--webkit')
 const out = safari ? '.playtest/webkit' : '.playtest'
@@ -189,12 +189,13 @@ try {
     await press('#shuffle')
     const newBoard=await verify()
     assert.notDeepEqual(s.board,newBoard.board)
-    assert.deepEqual({...s,board:newBoard.board},newBoard)
+    assert.deepEqual({...s,board:newBoard.board,embers:newBoard.embers},newBoard)
     await press('#help')
     await press('#newGame')
     await press('#confirmNew')
     const fresh=await verify()
     assert.equal(fresh.score,0)
+    assert.deepEqual(fresh.inscribed,s.inscribed)
     assert.equal(fresh.best,s.best)
     assert.deepEqual(fresh.levels,s.levels)
     assert.equal(fresh.stars,s.stars)
@@ -206,11 +207,11 @@ try {
     assert.equal((await verify()).levels.兵器,1)
     // Load a pre-balance save. Keep earned ranks and the current board.
     const legacy={...fresh,score:1200,target:1500,levels:{水器:9,兵器:0,食器:0},stars:8}
-    delete legacy.exhibit
+    for(const field of ['exhibit','heat','embers','molten','inscribed'])delete legacy[field]
     await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game})),legacy)
     await page.reload()
     await checkFinish('bronze')
-    assert.deepEqual(await verify(),{...legacy,exhibit:0,target:firstTarget})
+    assert.deepEqual(await verify(),restore({...legacy,target:firstTarget}))
     await press('#forge')
     assert(await page.locator('[data-up="水器"]').isDisabled())
     assert.match(await read('[data-up="水器"] small'),/60 分/)

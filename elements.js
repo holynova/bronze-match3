@@ -15,6 +15,29 @@ export function stamp(g,name,frame,x,y,w,h,alpha=1){
   g.drawImage(image,(i%nx)*sw+1,Math.floor(i/nx)*sh+1,sw-2,sh-2,x-w/2,y-h/2,w,h)
 }
 
+// The brazier hides the bottom of its flame. Floating flames need a soft
+// base instead, so feather each atlas frame once at the smaller display size.
+const plumes=[]
+export function plume(g,frame,x,y,w,h,alpha){
+  const i=Math.floor(frame)%48
+  if(!sheets.flame.image.naturalWidth || alpha<=0)return
+  if(!plumes[i]){
+    const c=document.createElement('canvas')
+    c.width=96;c.height=128
+    const ctx=c.getContext('2d')
+    stamp(ctx,'flame',i,48,64,96,128)
+    const mask=ctx.createLinearGradient(0,72,0,125)
+    mask.addColorStop(0,'#fff')
+    mask.addColorStop(1,'#fff0')
+    ctx.globalCompositeOperation='destination-in'
+    ctx.fillStyle=mask
+    ctx.fillRect(0,0,96,128)
+    plumes[i]=c
+  }
+  g.globalAlpha=alpha
+  g.drawImage(plumes[i],x-w/2,y-h/2,w,h)
+}
+
 function light(){
   const texture=document.createElement('canvas')
   texture.width=texture.height=144
@@ -56,7 +79,8 @@ export function createWind(canvas){
     if(now-last<32)return
     last=now
     const t=now*.001
-    const impulse=kick*Math.exp(-Math.max(0,now-when)/535)
+    const molten=document.querySelector('main').classList.contains('molten')
+    const impulse=(molten ? .77 : 0)+kick*Math.exp(-Math.max(0,now-when)/535)
     const wind=t+.73*Math.sin(.84*t)-impulse*.45
     ctx.clearRect(0,0,w,h)
     ctx.globalCompositeOperation='source-over'
@@ -77,7 +101,7 @@ export function createWind(canvas){
         ctx.drawImage(lamp,r.left,r.top,d,r.height)
         ctx.globalCompositeOperation='lighter'
       }
-      ctx.globalAlpha=.66
+      ctx.globalAlpha=molten?1:.66
       ctx.drawImage(sun,x-d*1.36,y-d*1.28,d*2.72,d*2.25)
       ctx.globalCompositeOperation='source-over'
       stamp(ctx,'flame',t*29+i*23,x,y-d*energy*.63,d*1.1,d*energy*1.43)

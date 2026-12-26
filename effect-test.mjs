@@ -105,6 +105,49 @@ try {
     roll()
     assert.deepEqual((await read()).game,play(game,a,b).state)
   }
+  // Reading the guide pauses the wick. Missing the bonus cannot spend heat.
+  await setup(base)
+  await page.tap('#hearth')
+  for(const i of await page.locator('.hinted').evaluateAll(els=>els.map(el=>+el.dataset.cell)))await tap(i)
+  await page.locator('#hearth.pursuit').waitFor()
+  const waiting=await read()
+  await page.tap('#atlas')
+  await page.waitForTimeout(4140)
+  assert(await page.locator('#hearth.pursuit').count())
+  await page.tap('#close')
+  await page.waitForSelector('#hearth:not(.pursuit)',{timeout:5300})
+  assert.deepEqual(await read(),waiting)
+  // Three deliberate matches exercise gravity, chain pickup and the phase change.
+  await setup(base)
+  let expected=base
+  roll()
+  for(let turn=0;turn<3;turn++){
+    await page.tap('#hearth')
+    const [a,b]=await page.locator('.hinted').evaluateAll(nodes=>nodes.map(n=>+n.dataset.cell))
+    expected=play(expected,a,b,turn>0).state
+    await tap(a);await tap(b)
+    await ready()
+    const actual=(await read()).game
+    assert.deepEqual(actual,expected)
+    assert.equal(await page.locator('.kindled').count(),actual.embers.length)
+    if(!turn){
+      await page.locator('#hearth.pursuit').waitFor()
+      await page.tap('#atlas')
+      assert.equal(await page.locator('.impression.stamped').count(),actual.inscribed.length)
+      await photo('inscribed')
+      await page.tap('#close')
+    }
+  }
+  assert.equal(expected.molten,3)
+  assert.equal(await page.innerText('#hearth strong'),'熔金')
+  await page.waitForTimeout(170)
+  await photo('molten')
+  await settled()
+  await page.reload()
+  await ready()
+  assert.deepEqual((await read()).game,expected)
+  assert.equal(await page.locator('.sockets i.on').count(),3)
+  console.log('Pursuit, inscriptions, ignition and saved molten moves OK')
   const banquet=switchExhibit(base,1)
   for(const [name,a,b,durations] of [['wine',4,11,[.32,.76]],['chime',21,22,[.32,.76,2.69]],['drum',31,32,[.32]]]){
     await setup(banquet)
@@ -228,6 +271,7 @@ try {
   await page.waitForFunction(()=>[...document.querySelectorAll('.piece img')].every(img=>
     img.complete && img.naturalWidth && img.dataset.v===img.closest('.tile').dataset.type))
   console.log('Demonstration complete, skip and saved game OK')
+  await page.goto(url)
   await setup({...beforeDemo.game,stage:76,score:1900000,floor:1890000,target:1976000})
   for (const [width,height] of [[320,568],[375,667],[480,320],[568,320],[390,844],[412,915],[768,1024],[844,390],[667,375],[1024,768],[1000,800],[1280,800],[1366,768],[1536,960]]) {
     await page.setViewportSize({width,height})
@@ -238,14 +282,14 @@ try {
       if(document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth) problems.push('overflow')
       const overlap=(a,b)=>Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1 &&
         Math.min(a.right,b.right)>Math.max(a.left,b.left)+1
-      for(const s of ['h1','#help','#audio','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#message','footer','.release','#finish']){
+      for(const s of ['h1','#help','#audio','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#hearth','#message','footer','.release','#finish']){
         const r=rect(s)
         if(r.width && (r.top< -1 || r.left< -1 || r.right>innerWidth+1 || r.bottom>innerHeight+1)) problems.push(s+' clipped')
       }
       for(const a of ['h1','#help','#audio','#effects']) for(const b of ['.ledger','#bell','.hud','.idol']){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }
-      for(const [a,b] of [['#tour','.stats span'],['.stats span','#bell'],['#score','#bell'],['#tour','#bell'],['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1'],
+      for(const [a,b] of [['#hearth','#grid'],['#hearth','#message'],['#hearth','footer'],['#tour','.stats span'],['.stats span','#bell'],['#score','#bell'],['#tour','#bell'],['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1'],
         ['#finish','footer'],['#finish','.release'],['#finish','#grid'],['#finish','#help'],['#finish','.idol']]){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }

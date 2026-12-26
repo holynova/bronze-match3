@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="rim" x2=".35" y2="1">
+      <stop stop-color="#fffbb2"/><stop offset=".26" stop-color="#f2a83a"/>
+      <stop offset=".55" stop-color="#94400c"/><stop offset=".8" stop-color="#ffef97"/><stop offset="1" stop-color="#ba5905"/>
+    </linearGradient>
+    <radialGradient id="amber" cx=".51" cy=".77" r=".79">
+      <stop stop-color="#fff56c"/><stop offset=".31" stop-color="#ff8a04"/>
+      <stop offset=".66" stop-color="#e02302"/><stop offset=".95" stop-color="#842009"/>
+    </radialGradient>
+    <path id="leaf" d="M50 1 60 15 50 24 40 15Z" fill="url(#rim)" stroke="#732600" stroke-width="2"/>
+  </defs>
+  <g transform="rotate(45 50 50)">
+    <use href="#leaf"/><use href="#leaf" transform="rotate(90 50 50)"/>
+    <use href="#leaf" transform="rotate(180 50 50)"/><use href="#leaf" transform="rotate(270 50 50)"/>
+  </g>
+  <circle cx="50" cy="50" r="45" fill="url(#rim)" stroke="#622108" stroke-width="3"/>
+  <circle cx="50" cy="50" r="37" fill="url(#amber)" stroke="#ffec89" stroke-width="3"/>
+  <path fill="#fffc8e" d="M49 10C54 40 12 44 31 71Q40 83 52 80C72 80 85 55 67 37Q66 48 59 49C67 33 59 19 49 10Z"/>
+  <path fill="#fffef1" d="M47 78C28 68 53 57 46 39Q66 54 59 66L64 61Q64 81 47 78Z"/>
+  <path fill="#ffffffb5" d="M17 43Q22 19 45 17L37 23Q25 25 17 43Z"/>
+</svg>

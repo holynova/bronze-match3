@@ -1,6 +1,6 @@
 # 路普循环 · 青铜三消
 
-[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.5.0
+[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.6.0
 
 在「钟鼓齐鸣」先消一组钟，再消一组铜鼓。两件乐器先后奏响，白虎就会横扫一行。点关卡牌或展名，可随时换到另一个主题展。
 
@@ -8,7 +8,18 @@
 
 ![钟鼓齐鸣展中，消除爵和钟后，青龙和白虎亮起](assets/screenshot.png)
 
-[同一局的吉金画面](assets/gold.png) · [三神演示短片（v0.4.1）](assets/demo.mp4) · [手机画面](assets/mobile.png)
+[同一局的吉金画面](assets/gold.png) · [三神与熔金实机短片](assets/furnace.mp4) · [手机画面](assets/mobile.png)
+
+## 先试一局
+
+[本机试玩](http://localhost:5198/) · [熔金画面](assets/molten.png) · [留铭图鉴](assets/inscribed.png)
+
+1. **找火**　点棋盘下方的火种条，按箭头交换。直接消除、神像扫过或掉落连消都能收火。火种跟着器物移动。点「提示」则优先找首轮得分高的走法。
+2. **追火**　收火后，从棋盘落稳开始算，4 秒内的下一手再收火就多得一颗。看图鉴、打开菜单或切到后台会暂停。等多久都能继续玩，超时只错过这一颗奖励。
+3. **熔金**　集满五颗，接下来三手每枚基础分从 10 提到 15，多收的火种留到下一轮。若编钟也已蓄满，试着这时敲响它，让其中两手的首轮消除翻倍。
+4. **留铭**　带火种的器物被消除就会盖上铭印。熔金期间，主动匹配的器物也能留铭。集齐一展六件可点亮「六器齐铭」，重新开局也保留。留铭不影响按分数过关。
+
+这一版借鉴《蒙特祖玛的宝藏》的[连续同色消除](https://www.pocketgamer.com/treasures-of-montezuma/review/)和[蓄满后集中得分](https://strategywiki.org/wiki/The_Treasures_of_Montezuma/Gameplay)。在这里，你可以先用盘点亮青龙，再用匜冲走同列带火种的豆，一次完成合璧、收火和留铭。
 
 ## 十二个主题展
 
@@ -74,11 +85,11 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开 Vite 输出的地址。在地址后加 `?tour=1` 直接打开选展页，或加 `?demo=fx`，点「播放演示」可看约九秒的三神出招和鸣钟合击。`pnpm test` 验证规则，`pnpm run balance` 模拟节奏。安装 Chrome 后先运行 `pnpm build`，再执行 `pnpm run playtest` 和 `pnpm run test:fx`。两条测试命令均可加 `--webkit` 使用 Playwright WebKit，或加 `--chromium` 使用 Playwright Chromium。
+打开 Vite 输出的地址。在地址后加 `?tour=1` 直接打开选展页，或加 `?demo=fx`，点「播放演示」可看约九秒的三神出招、熔金和鸣钟合击。`pnpm test` 验证规则，`pnpm run balance` 模拟节奏。安装 Chrome 后先运行 `pnpm build`，再执行 `pnpm run playtest` 和 `pnpm run test:fx`。两条测试命令均可加 `--webkit` 使用 Playwright WebKit，或加 `--chromium` 使用 Playwright Chromium。
 
 ## 存档与素材
 
-进度、材质、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 60 张主图和 1,200 帧旋转图。纹饰按游戏画面简化。神像、场景和边框由内置 OpenAI 图像生成工具制作。沿用原题字和 Sound 制作的六段音效，Web Audio 合成出招风声和鼓点。文字使用系统字体。项目尚未指定开源许可证。
+进度、材质、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。刷新后火种、熔金余下手数和铭印都保留，4 秒追火机会随页面关闭结束。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 60 张主图和 1,200 帧旋转图。纹饰按游戏画面简化。神像、场景和边框由内置 OpenAI 图像生成工具制作。沿用原题字和 Sound 制作的六段音效，Web Audio 合成出招风声和鼓点。文字使用系统字体。项目尚未指定开源许可证。
 
 ## 重新渲染
 

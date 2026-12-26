@@ -1,4 +1,4 @@
-import {stamp} from './elements.js'
+import {stamp,plume} from './elements.js'
 import {N,families,vessels} from './game.js'
 
 // All positions use grid coordinates. The rectangular phone board and the square
@@ -20,6 +20,7 @@ export function createFX(canvas,grid,bell) {
   const board=grid.parentElement
   let active=true, animations=[], raf=0, start=0
   let bounds,cellW,cellH,ratio
+  const hearth=document.getElementById('hearth')
 
   function bellRect() {
     const image=bell.getBoundingClientRect()
@@ -34,10 +35,11 @@ export function createFX(canvas,grid,bell) {
     // and bell in the same effect space while clipping to the viewport.
     const padding=cellW*.92
     const r=bellRect(), nav=document.getElementById('families').getBoundingClientRect()
-    const left=Math.ceil(bounds.left-Math.max(0,Math.min(bounds.left,r.left,nav.left)-padding))
+    const fire=hearth.getBoundingClientRect()
+    const left=Math.ceil(bounds.left-Math.max(0,Math.min(bounds.left,r.left,nav.left,fire.left)-padding))
     const top=Math.ceil(bounds.top-Math.max(0,Math.min(bounds.top,r.top,nav.top)-padding))
-    const right=Math.min(innerWidth-2,Math.max(bounds.right,r.right,nav.right)+padding)
-    const bottom=Math.min(innerHeight-2,Math.max(bounds.bottom,r.bottom,nav.bottom)+padding)
+    const right=Math.min(innerWidth-2,Math.max(bounds.right,r.right,nav.right,fire.right)+padding)
+    const bottom=Math.min(innerHeight-2,Math.max(bounds.bottom,r.bottom,nav.bottom,fire.bottom)+padding)
     const width=Math.floor(right-bounds.left+left),height=Math.floor(bottom-bounds.top+top)
     Object.assign(canvas.style,{left:(grid.offsetLeft-left)+'px',top:(grid.offsetTop-top)+'px',width:width+'px',height:height+'px'})
     const w=Math.round(width*ratio),h=Math.round(height*ratio)
@@ -55,6 +57,7 @@ export function createFX(canvas,grid,bell) {
     g.restore()
   }
   function stop(){
+    if(!raf && canvas.hidden)return
     cancelAnimationFrame(raf)
     raf=0
     animations=[]
@@ -547,6 +550,51 @@ export function createFX(canvas,grid,bell) {
       })
     }
   }
+  function flyEmber(i,n){
+    const r=hearth.getBoundingClientRect()
+    const end={x:(r.left+r.width*.43-bounds.left)/cellW,y:(r.top+r.height*.5-bounds.top)/cellH}
+    const p=point(i),side=p.x<N/2?1:-1
+    const path=t=>({
+      x:p.x+.27+(end.x-p.x-.27)*t+side*Math.sin(Math.PI*t)*(.57+.12*n),
+      y:p.y-.24+(end.y-p.y+.24)*t*t-Math.sin(Math.PI*t)*.69
+    })
+    const delay=n*26
+    sparks(p,colors.gold,17,.92,delay,'fire')
+    animate(373,t=>{
+      for(let k=18;k>=0;k--){
+        const q=path(Math.max(0,t-k*.012))
+        glow(q.x,q.y,.22-k*.01,k>6?'#ff4709':'#ffb71a',.65-.031*k)
+      }
+      const q=path(t)
+      star(q.x,q.y,.217,-t*3,white,1)
+      glow(q.x,q.y,.18,white,1)
+    },delay)
+    animate(260,t=>glow(end.x,end.y,.4+out(t),colors.gold,1-t,.38),delay+357)
+  }
+
+  // The heat runs up both edges, leaving the next move visible in the middle.
+  function ignite(){
+    if(!begin())return
+    const center={x:N/2,y:N/2}
+    seal(center,3.67,colors.gold)
+    for(const side of [0,N]){
+      animate(860,t=>{
+        const front=N*(1-out(t*1.53))
+        const intensity=1-t*t
+        glow(side,front,.77,'#ff8f21',intensity,1.88)
+        for(let j=0;j<14;j++){
+          const y=N-j*.5, u=(t-j*.022)*1.56
+          if(u<=0||u>=1)continue
+          const sway=.108*Math.sin(j*4.3+11*t)
+          const x=side+sway+(side ? .09 : -.09)
+          plume(g,u*24+7*j,x,y-.28,.95+sway,1.82+sway*3,Math.sin(Math.PI*u)*.67)
+          glow(x,y,.51,'#ff8712',.47*(1-u),.83)
+        }
+      })
+      for(let k=0;k<=N;k++)sparks({x:side,y:N-k},'#ffab38',9,.81,k*47,'fire')
+    }
+  }
+
   function clear(frame,depth) {
     if(!begin()) return
     const {bonds,rays,bursts,cleared,before}=frame
@@ -562,10 +610,11 @@ export function createFX(canvas,grid,bell) {
         if(source!==undefined)invoke(group,point(source),false)
       }
     }
+    frame.caught.forEach(flyEmber)
     frame.runs.forEach(accent)
     for(const [i,id] of hits.entries()){
       const p=point(id)
-      impact(p,glints[grid.dataset.finish],strong,Math.min(i*9,64))
+      impact(p,before.molten?colors.gold:glints[grid.dataset.finish],strong,Math.min(i*9,64))
     }
     rays.forEach(stream)
     for (const {origin:id,width} of bursts) {
@@ -601,5 +650,5 @@ export function createFX(canvas,grid,bell) {
     sparks(p,colors.gold,66,2.8)
     sparks(p,colors.blade,28,2.1,68)
   }
-  return {clear,ring,reward,enable,stop}
+  return {clear,ring,reward,ignite,enable,stop}
 }

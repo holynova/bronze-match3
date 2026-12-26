@@ -2,7 +2,7 @@ import test from 'node:test'
 import { existsSync } from 'node:fs'
 import { categories, exhibits, vessels } from './collection.js'
 import assert from 'node:assert/strict'
-import { N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
+import { restore, N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
 
 // Fixed random stream for repeatable drops, isolated to this test process.
 let seed = 276
@@ -123,7 +123,7 @@ test('2,000 swaps without a move cap, double-counted blasts or dead boards',()=>
     let score=s.score
     for (const [j,frame] of frames.entries()) {
       if (j) assert.equal(frame.bonds.length,0)
-      const amount=frame.cleared.size*10+frame.bonds.reduce((n,b)=>n+b.points,0)
+      const amount=frame.cleared.size*(s.molten?15:10)+frame.bonds.reduce((n,b)=>n+b.points,0)
       score+=amount*(j===0 && s.fever ? 2 : Math.min(j+1,5))
     }
     assert.equal(state.score,score)
@@ -206,5 +206,102 @@ test('every object can start and complete a bond, and each goal advances the tou
     assert.equal(state.exhibit,(index+1)%exhibits.length)
     assert.equal(state.stars,1)
     assert(validSave(state))
+  }
+})
+
+test('sparks ride the swapping pieces, follow gravity, and are collected only once',()=>{
+  let s=start()
+  const m=simple(s,'水器') || options(s.board)[0]
+  const landing=m.runs[0].hit.find(i=>i===m.a||i===m.b)
+  const source=landing===m.a?m.b:m.a
+  const untouched=Array.from(s.board.keys()).filter(i=>i!==m.a && i!==m.b && !m.runs.some(r=>r.hit.includes(i)))
+  s={...s,embers:[source,untouched[0],untouched[1]]}
+  const {frames,state,gathered}=move(s,m)
+  assert.equal(frames[0].before.board[landing],s.board[source])
+  assert(frames[0].caught.includes(landing))
+  assert(state.inscribed.includes(s.board[source]))
+  for(const f of frames){
+    assert.deepEqual(f.caught,f.before.embers.filter(i=>f.cleared.has(i)))
+    assert.deepEqual(f.after.embers.map(i=>f.from[i]),f.before.embers.filter(i=>!f.cleared.has(i)))
+  }
+  assert.equal(state.heat,gathered)
+  assert.equal(state.embers.length,3)
+  assert(validSave(state))
+})
+
+test('pursuit adds one spark per turn, preserves overflow and stacks with the bell',()=>{
+  const s=start()
+  const m=hint(s,undefined,true)
+  assert(m.fires>0)
+  const warm={...s,heat:4}
+  const savedSeed=seed
+  const normal=move(warm,m)
+  seed=savedSeed
+  const rushed=play(warm,m.a,m.b,true)
+  assert.equal(normal.state.score,rushed.state.score)
+  assert.equal(rushed.state.heat,normal.state.heat+1)
+  assert.equal(rushed.frames.filter(f=>f.pursuit).length,1)
+  assert(rushed.ignited)
+  assert.equal(rushed.state.molten,3)
+  let hot=ring({...rushed.state,charge:chargeMax})
+  assert.equal(hot.fever,2)
+  for(let i=3;i>0;i--){
+    assert(validSave(hot))
+    assert.deepEqual(hot.embers,[])
+    assert.equal(hot.molten,i)
+    assert.equal(play(hot,0,0,true),undefined)
+    const next=move(hot,hint(hot))
+    for(const [depth,frame] of next.frames.entries()){
+      const factor=!depth && hot.fever?2:Math.min(5,depth+1)
+      const bonus=frame.bonds.reduce((sum,b)=>sum+b.points,0)
+      assert.equal(frame.points,(frame.cleared.size*15+bonus)*factor)
+    }
+    assert.equal(next.gathered,0)
+    assert.equal(next.state.heat,hot.heat)
+    hot=next.state
+  }
+  assert.equal(hot.molten,0)
+  assert.equal(hot.embers.length,3)
+  assert(validSave(hot))
+})
+
+test('a molten match can finish the set, which stays stamped after a new game',()=>{
+  const base=switchExhibit(start(),1)
+  const show=exhibitOf(base)
+  const s={...base,inscribed:show.keys.filter(k=>k!=='铜鼓'),molten:1,embers:[]}
+  const m=options(s.board).find(m=>m.runs.some(r=>r.type==='铜鼓'))
+  const r=move(s,m)
+  assert.deepEqual(r.minted,['铜鼓'])
+  assert.deepEqual(r.completed,[show])
+  assert.equal(r.state.inscribed.length,6)
+  assert.equal(r.state.stars,0)
+  assert.deepEqual(start(r.state).inscribed,r.state.inscribed)
+  assert.equal(move({...s,inscribed:r.state.inscribed},m).completed.length,0)
+})
+
+test('pre-fire saves migrate in place and corrupt markers are rejected',()=>{
+  const fresh=start()
+  const {heat,embers,inscribed,molten,...old}=fresh
+  assert(validSave(old))
+  assert.deepEqual(restore(old),fresh)
+  for(const bad of [{heat:5},{heat:-1},{molten:4},{embers:[0,0,1]},{embers:[0,1,49]},
+    {molten:2},{inscribed:['盘','盘']},{inscribed:['外来器']},{inscribed:['toString']}]){
+    assert(!validSave({...fresh,...bad}))
+  }
+})
+
+test('hints rank real first-wave scores, with a separate priority for reachable fire',()=>{
+  for(const [index,show] of exhibits.entries()){
+    const s={...switchExhibit(start(),index),last:{水器:[show.groups[0].keys[0]]}}
+    for(const state of [s,{...s,molten:2,embers:[]}]){
+      const captures=options(state.board).map(m=>move(state,m).frames[0])
+      const maxFire=Math.max(...captures.map(f=>f.caught.length))
+      for(const chase of [false,true]){
+        const hit=move(state,hint(state,undefined,chase)).frames[0]
+        const pool=chase?captures.filter(f=>f.caught.length===maxFire):captures
+        if(chase)assert.equal(hit.caught.length,maxFire)
+        assert.equal(hit.points,Math.max(...pool.map(f=>f.points)))
+      }
+    }
   }
 })

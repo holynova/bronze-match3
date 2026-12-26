@@ -1,4 +1,4 @@
-import {exhibits} from './collection.js'
+import {exhibits,vessels} from './collection.js'
 export {vessels} from './collection.js'
 export const N = 7
 
@@ -17,6 +17,8 @@ export const chargeMax = 5
 export const bellHands = 2
 export const pairBonus = 40
 export const firstTarget = 2400
+export const heatMax=5, moltenHands=3, emberCount=3, pursuitMs=4000
+export const inscribedCount=(s,show=exhibitOf(s))=>show.keys.filter(key=>s.inscribed.includes(key)).length
 const ranks = [
   {points:20, cost:1},
   {points:30, cost:2},
@@ -98,14 +100,48 @@ function deal(types) {
   }
 }
 
+// Fire travels with the object, including during a swap or a falling cascade.
+// Choose targets without consuming a single roll from the refill sequence.
+const moved=(cells,a,b)=>cells.map(i=>i===a ? b : i===b ? a : i)
+function kindle(s) {
+  if(s.molten || s.embers.length===emberCount) return s
+  const {board}=s
+  const embers=s.embers.slice()
+  const reachable=new Set()
+  for(const {a,b,runs} of options(board)){
+    for(const i of moved(runs.flatMap(r=>r.hit),a,b)) reachable.add(i)
+  }
+  const start=(s.score/5+s.stage*13+board[0].codePointAt(0))%cells.length
+  // One opening target should be within reach. Spread the others across
+  // the field and favor pieces that have yet to earn a mark in the guide.
+  while(embers.length<emberCount){
+    const needsMove=!embers.some(i=>reachable.has(i))
+    let best=-Infinity, pick
+    for(const i of cells){
+      if(embers.includes(i))continue
+      const fresh=!s.inscribed.includes(board[i])
+      const distance=Math.min(6,...embers.map(j=>Math.abs(i%N-j%N)+Math.abs(Math.floor(i/N)-Math.floor(j/N))))
+      const score=(needsMove && reachable.has(i)?100:0)+(fresh?5:0)+
+        (embers.some(j=>board[i]===board[j])?0:8)+distance+((i*23+start)%cells.length)/cells.length
+      if(score>best){best=score;pick=i}
+    }
+    embers.push(pick)
+  }
+  return {...s,embers}
+}
+
+export function restore(s){
+  if(s.embers!==undefined) return {...s,exhibit:s.exhibit??0}
+  return kindle({...s,exhibit:s.exhibit??0,embers:[],heat:0,molten:0,inscribed:[]})
+}
 export function start(previous) {
-  return {
+  return kindle({
     exhibit:0, board:deal(exhibits[0].keys), score:0, stage:1, floor:0, target:firstTarget, last:{}, charge:0, fever:0, echo:null,
     stars:previous?.stars ?? 0, levels:previous?.levels ?? {水器:0,兵器:0,食器:0},
-    best:previous?.best ?? 0,
-  }
+    best:previous?.best ?? 0, heat:0,molten:0,embers:[],inscribed:previous?.inscribed ?? [],
+  })
 }
-export const redeal = state => ({...state, board:deal(exhibitOf(state).keys)})
+export const redeal = state => kindle({...state, board:deal(exhibitOf(state).keys),embers:[]})
 
 // A manual tour is a bijective rename of the board. This keeps every possible
 // move and the active half of each pair, and can't mint score or stars.
@@ -203,44 +239,66 @@ function wave(board,runs,bonds) {
   return {cleared,rays,bursts,label}
 }
 
-export function hint(state,group) {
+function baseScore(state,cleared,bonds) {
+  return cleared.size*(state.molten?15:10)+bonds.reduce((n,b)=>n+b.points,0)
+}
+
+export function hint(state,group,seekFire=false) {
   let best, high = -1
   for (const move of options(state.board)) {
     if (group && !move.runs.some(r=>family(r.type,state)===group)) continue
     const {bonds} = activate(state, move.runs, [move.a,move.b])
     const board=swap(state.board,move.a,move.b)
     const {cleared}=wave(board,move.runs,bonds)
-    const value = bonds.reduce((n,b)=>n+b.points,0) + cleared.size*10
-    if (value>high) { high=value; best={...move,cleared,bonds} }
+    const value=baseScore(state,cleared,bonds)
+    const fires=moved(state.embers??[],move.a,move.b).filter(i=>cleared.has(i)).length
+    if (!best || (seekFire && fires!==best.fires ? fires>best.fires : value>high)) {
+      high=value
+      best={...move,cleared,bonds,fires}
+    }
   }
   return best
 }
 
-export function play(state,a,b) {
+export function play(state,a,b,quick=false) {
   if (!state.board[a] || !state.board[b] || !adjacent(a,b)) return
   const board = swap(state.board,a,b)
   let runs = matches(board)
   if (!runs.length) return
   const {last,bonds} = activate(state,runs,[a,b])
   const frames = []
-  let current = {...state,board}
+  if(state.embers===undefined)state=restore(state)
+  let current = {...state,board,embers:moved(state.embers,a,b)}
+  let gathered=0
   while (runs.length) {
     const first = frames.length===0
     const active = first ? bonds : []
     const effects = wave(current.board,runs,active)
     const {next,from} = drop(current.board,effects.cleared,exhibitOf(state).keys)
     const multiplier = first && state.fever ? 2 : Math.min(5,frames.length+1)
-    const points = (effects.cleared.size*10 + active.reduce((n,b)=>n+b.points,0))*multiplier
+    const caught=current.embers.filter(i=>effects.cleared.has(i))
+    const embers=current.embers.filter(i=>!effects.cleared.has(i)).map(i=>from.indexOf(i))
+    const pursuit=!!(quick && !gathered && caught.length)
+    gathered+=caught.length
+    const heat=current.heat+caught.length+Number(pursuit)
+    // Molten hands inscribe deliberate matches only. Area effects cannot
+    // complete an entire exhibition by themselves.
+    const marks=state.molten && first ? runs.map(r=>r.type) : caught.map(i=>current.board[i])
+    const inscribed=[...new Set([...current.inscribed,...marks])]
+    const points = baseScore(state,effects.cleared,active)*multiplier
     const score = current.score+points
     const charge = state.fever ? 0 : Math.min(chargeMax, current.charge + Number(active.length>0))
-    const after = {...current,board:next,score,charge,last,best:Math.max(current.best,score)}
-    frames.push({runs,before:current,after,from,points,multiplier,bonds:active,...effects})
+    const after = {...current,board:next,score,charge,last,embers,heat,inscribed,best:Math.max(current.best,score)}
+    frames.push({runs,caught,pursuit,before:current,after,from,points,multiplier,bonds:active,...effects})
     current = after
     runs = matches(next)
   }
   // Bank every crossed goal, even during a single large cascade. Never discard excess score.
   const fever = Math.max(0,state.fever-1)
-  current = {...current,fever,echo:fever?state.echo:null}
+  const ignited=current.heat>=heatMax
+  const molten=ignited?moltenHands:Math.max(0,state.molten-1)
+  current = {...current,fever,echo:fever?state.echo:null,molten,
+    heat:current.heat%heatMax,embers:molten?[]:current.embers}
   while (current.score >= current.target) {
     current.floor = current.target
     current.target += 3000+current.stage*600
@@ -255,12 +313,21 @@ export function play(state,a,b) {
   }
   const shuffle = !gained && !options(current.board).length
   if (shuffle) current = redeal(current)
-  return {frames,state:current,shuffle,bonds}
+  current=kindle(current)
+  const minted=current.inscribed.slice(state.inscribed.length)
+  const completed=exhibits.filter(e=>inscribedCount(state,e)<6 && inscribedCount(current,e)===6)
+  return {frames,state:current,shuffle,bonds,ignited,gathered,minted,completed}
 }
 
 export function validSave(s) {
   const count = n=>Number.isSafeInteger(n)&&n>=0
-  return s && Array.isArray(s.board) && s.board.length===N*N &&
+  const fire=()=>s.embers===undefined ? [s.heat,s.molten,s.inscribed].every(v=>v===undefined) :
+    count(s.heat) && s.heat<heatMax && count(s.molten) && s.molten<=moltenHands &&
+    Array.isArray(s.embers) && s.embers.length===(s.molten?0:emberCount) &&
+    new Set(s.embers).size===s.embers.length && s.embers.every(i=>count(i) && i<N*N) &&
+    Array.isArray(s.inscribed) && new Set(s.inscribed).size===s.inscribed.length &&
+    s.inscribed.every(k=>typeof k==='string' && Object.hasOwn(vessels,k))
+  return s && fire() && Array.isArray(s.board) && s.board.length===N*N &&
     (s.exhibit===undefined || (count(s.exhibit) && s.exhibit<exhibits.length)) &&
     s.board.every(k=>exhibitOf(s).keys.includes(k)) &&
     [s.score,s.stage,s.floor,s.target,s.best,s.charge,s.fever,s.stars].every(count) &&

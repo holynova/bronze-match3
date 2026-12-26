@@ -1,6 +1,6 @@
 # Bronze Match 3 · 路普循环
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.5.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.6.0
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
@@ -8,7 +8,18 @@ Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try match
 
 ![Wine vessels, bells, drums and food vessels on the second board](assets/screenshot.png)
 
-[The same board in gold](assets/gold.png) · [Guardian demo from v0.4.1](assets/demo.mp4) · [Mobile view](assets/mobile.png)
+[The same board in gold](assets/gold.png) · [Watch the guardians and Molten Gold](assets/furnace.mp4) · [Mobile view](assets/mobile.png)
+
+## Chase fire and collect inscriptions
+
+[Play locally](http://localhost:5198/) · [Molten Gold](assets/molten.png) · [Stamped objects in the guide](assets/inscribed.png)
+
+1. Tap **找火** on the fire bar and follow the arrow. Embers travel with the objects. A direct match, a guardian’s attack or a cascade can collect them. **提示** looks for the strongest opening clear.
+2. Collect fire again on the next move within four seconds of the board settling to earn one extra ember. Opening the guide or switching tabs pauses the bonus clock. Take as long as you like to plan. Your collected fire stays put.
+3. Five embers trigger **熔金**. Each cleared tile earns 15 base points for three moves, up from 10. Excess fire carries over. Try ringing a fully charged bell to double the first clear of two of those moves.
+4. Collecting an ember stamps the object carrying it. During **熔金**, direct matches also earn stamps. Stamp all six bronzes in an exhibition for **六器齐铭**. The stamps survive a new game. Only your score determines when you advance.
+
+The design draws on the [successive matches](https://www.pocketgamer.com/treasures-of-montezuma/review/) and [charged scoring bonus](https://strategywiki.org/wiki/The_Treasures_of_Montezuma/Gameplay) in *The Treasures of Montezuma*. Try matching **盘** and then **匜** to wash an ember-bearing **豆** out of the same column and stamp it in the guide.
 
 ## Visit twelve exhibitions
 
@@ -59,11 +70,11 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the address Vite prints. Append `?tour=1` for the exhibition picker, or add `?demo=fx` and tap **播放演示** for a nine-second preview of the guardians and the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
+Open the address Vite prints. Append `?tour=1` for the exhibition picker, or add `?demo=fx` and tap **播放演示** for a nine-second preview of the guardians, Molten Gold and the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
 
 ## Data and artwork
 
-Progress, finish, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. The public site uses Umami for usage statistics. Blender Cycles renders sixty models in each finish, with a still and twenty turntable frames per object. The guardians, scenery and border were made with built-in OpenAI image generation. The game keeps the original lettering and six Sound effects. Web Audio adds drum hits and a sweep of wind to each cast. The game uses system fonts. No open-source license has been specified.
+Progress, finish, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. Reloading preserves embers, remaining Molten Gold moves and stamps. The four-second bonus window expires when you reload. The public site uses Umami for usage statistics. Blender Cycles renders sixty models in each finish, with a still and twenty turntable frames per object. The guardians, scenery and border were made with built-in OpenAI image generation. The game keeps the original lettering and six Sound effects. Web Audio adds drum hits and a sweep of wind to each cast. The game uses system fonts. No open-source license has been specified.
 
 ## Render assets
 

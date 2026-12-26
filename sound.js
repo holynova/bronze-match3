@@ -119,6 +119,12 @@ export function createSound() {
       case 'shuffle': sample('water',.42,.92); hit(214,110,.065,.25); break
       case 'bell': hit(143,68,.18,.5); sample('bell',1.14,.88); sample('arc',.32,.77,0,.06); break
       case 'upgrade': sample('blade',.44,.76); sample('bell',.75,1.5,0,.055); hit(550,490,.11,.28); break
+      case 'ignite':
+        hit(173,42,.24,.54)
+        sample('fire',.92,.74)
+        sample('bell',.54,1.23,0,.117)
+        rush('fire',0,false)
+        break
       case 'win': sample('bell',.87,1.17); sample('jade',.55,1.15,-.2,.12); hit(285,413,.11,.36); break
     }
   }
@@ -131,6 +137,11 @@ export function createSound() {
     sample('jade',bonds.length ? .35:.72,pitch,pan)
     hit(650*pitch,420*pitch,.082,.15,pan)
     hit(165,64,bonds.length ? .2:.102,.21,pan)
+    if(frame.caught.length){
+      sample('jade',.62,frame.pursuit?1.62:1.23,pan,.24)
+      sample('fire',.36,1.54,pan,.03)
+    }
+    if(frame.before.molten) sample('arc',.24,1.58,pan)
     const types=new Set(frame.runs.map(run=>run.type))
     if(types.has('铜鼓')) hit(129,43,.24,.44,pan)
     if([...types].some(key=>key!=='铜鼓' && vessels[key][4]==='乐器')) sample('bell',.32,1.55,pan)
