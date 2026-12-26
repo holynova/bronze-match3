@@ -1,10 +1,12 @@
+import {enamelOf} from './collection.js'
 import {stamp,plume} from './elements.js'
 import {N,families,vessels} from './game.js'
 
 // All positions use grid coordinates. The rectangular phone board and the square
 // desktop board share the same paths. The simulation's random stream is untouched.
 const colors={water:'#20caff', blade:'#56ffac', feast:'#ff6531', gold:'#ffb83e',arc:'#98bfff'}
-const glints={bronze:'#83deba',gold:'#ffcb67'}
+const glints={bronze:'#83deba',gold:'#ffcb67',blue:'#63bcff',jade:'#60ffaf',
+  red:'#ff714e',violet:'#d493ff',amber:'#ffbf46',silver:'#d6edff'}
 const TAU=Math.PI*2
 let seed=Date.now()>>>0
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -614,7 +616,8 @@ export function createFX(canvas,grid,bell) {
     frame.runs.forEach(accent)
     for(const [i,id] of hits.entries()){
       const p=point(id)
-      impact(p,before.molten?colors.gold:glints[grid.dataset.finish],strong,Math.min(i*9,64))
+      const finish=grid.dataset.finish==='color'?enamelOf[before.board[id]]:grid.dataset.finish
+      impact(p,before.molten?colors.gold:glints[finish],strong,Math.min(i*9,64))
     }
     rays.forEach(stream)
     for (const {origin:id,width} of bursts) {

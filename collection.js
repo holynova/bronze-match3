@@ -141,3 +141,16 @@ export const exhibits=[
     ['乐器','钟','铙','钟口朝下，铙口朝上。'],
     ['起居','铜灯','熏炉','铜灯照明，熏炉燃香。']),
 ]
+
+// Assign by object, not position. A bronze that reappears in a different
+// pairing keeps its visual identity. Each exhibition uses all six enamels.
+const enamels={
+  blue:   '盘 爵 盉 尊 觯 车軎 马衔 罍 锛 壶 铜镜',
+  jade:   '匜 觚 鉴 卣 觥 车辖 马镳 瓿 凿 带钩',
+  red:    '戈 钟 匕 镈 角 矛 戟 铲 锯 弩机 铜权',
+  violet: '剑 铜鼓 俎 铙 斝 钺 斧 铜量',
+  amber:  '豆 簋 鬲 盨 方彝 铎 当卢 削刀 镞 铜灯',
+  silver: '鼎 簠 甗 敦 禁 勾鑃 节约 盂 钻 熏炉',
+}
+export const enamelOf=Object.fromEntries(Object.entries(enamels)
+  .flatMap(([tone,names])=>names.split(' ').map(key=>[key,tone])))

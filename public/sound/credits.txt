@@ -1,0 +1,7 @@
+青铜三消 · 器名朗读 / Mandarin name recordings (names.mp3)
+Audio-CMN (2015), Chen Wang and Hugo Pierre Lopez
+https://github.com/hugolpz/audio-cmn/tree/3b48e380c5eb5d23c1d3d815d52c182a812c81c8/64k/syllabs
+Original recordings and this adapted audio are licensed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes include trimming silence, filtering, volume and tempo adjustment,
+combining syllables, and encoding a single MP3 for playback by time offset.

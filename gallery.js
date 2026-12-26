@@ -1,7 +1,7 @@
 import {exhibits,vessels} from './collection.js'
 
 // Keep each turntable unloaded until the player asks to examine that object.
-export function installGallery(sheet,dialog,tap,vesselURL){
+export function installGallery(sheet,dialog,tap,vesselURL,pronounce){
   sheet.addEventListener('click',event=>{
     const entry=event.target.closest('[data-object]')
     if(!entry) return
@@ -25,9 +25,11 @@ export function installGallery(sheet,dialog,tap,vesselURL){
         <small>正在载入各面…</small>
         <button class="round" disabled aria-label="向右转">›</button>
       </div>
+      <button class="hear" aria-label="听${name}的读音"><svg aria-hidden="true"><use href="#i-sound"/></svg>${name} · ${pinyin}</button>
       <p><b>${category} · ${kind} · ${use}</b><br>${info}</p>
       <div class="locations"><span>去展中玩</span>${places}</div>
       <div class="buttons"><button>返回图鉴</button></div>`
+    view.querySelector('.hear').onclick=()=>pronounce(name)
     sheet.append(view)
     sheet.scrollTop=0
     const canvas=view.querySelector('canvas'), context=canvas.getContext('2d')

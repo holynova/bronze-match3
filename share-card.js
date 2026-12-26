@@ -2,7 +2,7 @@ import qrUrl from './assets/qr.png'
 import {vessels} from './game.js'
 
 const url=document.querySelector('link[rel=canonical]').href
-const title='路普循环 · 青铜三消'
+const title='青铜三消'
 const text='先消盘，再消匜，看看水流会冲过哪一列。'
 const track=name=>window.umami?.track(name,{scope:'site'})
 const $=id=>document.getElementById(id)
@@ -44,7 +44,7 @@ async function renderCard(vesselURL) {
     ctx.font='bold '+size+'px '+font
     ctx.fillText(value,x,y)
   }
-  label('青 铜 三 消',450,460,44)
+  label('开 席 沃 盥',450,460,44)
   for (const [i,img] of sprites.entries()) {
     const x=i===0?265:635
     const h=246*img.height/img.width
@@ -100,7 +100,7 @@ export async function shareCard(show,vesselURL) {
     dialog.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(src),30000),{once:true})
     const img=new Image()
     img.src=src
-    img.alt='路普循环 · 盘与匜的水器合璧和试玩二维码'
+    img.alt='青铜三消 · 盘与匜的水器合璧和试玩二维码'
     container.append(img)
     status.textContent='分享图已生成，可保存图片或复制链接'
     $('downloadCard').disabled=false

@@ -1,6 +1,6 @@
-# 路普循环 · 青铜三消
+# 青铜三消
 
-[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.6.0
+[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.7.0
 
 在「钟鼓齐鸣」先消一组钟，再消一组铜鼓。两件乐器先后奏响，白虎就会横扫一行。点关卡牌或展名，可随时换到另一个主题展。
 
@@ -8,7 +8,7 @@
 
 ![钟鼓齐鸣展中，消除爵和钟后，青龙和白虎亮起](assets/screenshot.png)
 
-[同一局的吉金画面](assets/gold.png) · [三神与熔金实机短片](assets/furnace.mp4) · [手机画面](assets/mobile.png)
+[青铜](assets/bronze.png) · [吉金](assets/gold.png) · [器名朗读与三神实机短片](assets/bronze-match3.mp4) · [手机画面](assets/mobile.png)
 
 ## 先试一局
 
@@ -25,7 +25,7 @@
 
 [选展画面](assets/exhibits.png) · [启动后直接选展](http://localhost:5198/?tour=1)
 
-按同名器物凑三消，按同一神像下的两种器物搭配。每展只上六种，得分达标进入下一展，走完十二展后回到第一展。手动换展会按位置替换器物，保留能走的步、积分、蓄力和已点亮的神像。换展本身不发铜星，神像强化在每展都有效。
+按同名器物凑三消，按同一神像下的两种器物搭配。每展只上六种，得分达标进入下一展，走完十二展后回到第一展。手动换展会按位置替换器物，保留可行的交换和得分，神像连击和鸣钟重新开始。换展本身不发铜星，神像强化在每展都有效。
 
 | 展名 | 青龙 · 纵向 | 白虎 · 横向 | 朱雀 · 爆破 |
 | --- | --- | --- | --- |
@@ -46,11 +46,21 @@
 
 器形和用途参考[济宁博物馆的青铜器介绍](https://www.jiningmuseum.com/list/article_details.do?articleId=6890)。乐器资料见[中国国家博物馆的编铙](https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247351.shtml)和[故宫博物院的勾鑃](https://www.dpm.org.cn/lemmas/243994.html)。车马配件参考[故宫的车軎](https://www.dpm.org.cn/collection/bronze/233246.html)和[湖北省文旅厅的马具介绍](https://wlt.hubei.gov.cn/bmdt/xydt/202512/t20251226_5842545.shtml)，量衡器参考国博的[铜权](https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247418.shtml)和[铜量](https://www.chnmuseum.cn/zp/zpml/csp/202008/t20200826_247417.shtml)。
 
-## 青铜与吉金
+## 多色、青铜与吉金
 
-默认使用「青铜」，器身带有斑驳的铜绿，磨亮的边缘露出金属本色。切到「吉金」可以看到暖金色的器身和深色铸纹。开关在桌面右上角，手机上在左下角。随时切换，棋盘、得分和羁绊都会保留。编钟、强化、图鉴和分享图跟随选择。
+新玩家默认使用「多色」。每展的六件器物各有一种颜色，同一件器物跨展保持原色。图鉴保留青铜原貌。喜欢铜绿或暖金色时，点桌面右上角、手机左下角的「青铜」或「吉金」。切配色不影响棋盘、得分和连击。旧存档沿用上次配色。
 
 同一套材质中，靠轮廓找同名器物。盘有双耳和放射纹，匜的一端伸出长流，豆的浅盘下有高柄。
+
+## 听器名
+
+消除时会朗读器名。点顶部「文」可单独开关朗读，旁边的扬声器控制音效。连消按顺序播报，每手同名只读一次，神像技能扫到的其他棋子不报。开始下一手就跳过还没读的旧名字。想再听一次，打开「图鉴」，点器物详情里的拼音。
+
+## 交换与换盘
+
+- 只能交换上下左右相邻的两枚棋子，且其中至少一枚必须在新位置连成横排或竖排的三枚以上同名器物。无效操作只在原地闪框提示。提示和实际交换使用同一套判定。参考 [PopCap 的交换规则](https://static-www.ec.popcap.com/support.popcap.com/sites/support.popcap.com/files/BEJ3_11_00983_DS_Manual.pdf#page=6)和 [Catlike Coding 的棋盘校验](https://catlikecoding.com/unity/tutorials/prototypes/match-3/)。
+- 新盘不会自动三消，六种器物各有可行的消法。连消结算时暂停输入。落稳后如果没有合法交换，系统会提示并[自动重排](https://ayzastudio.com/blog/how-to-make-a-match-3-game/)，保留神像连击与鸣钟。
+- 主动换盘、换展或过关会结束神像连击、鸣钟蓄力及加倍、追火机会。已得分数、强化、火种、熔金剩余手数和铭印保留。这样在上一展消「盘」不会让下一展的「爵」平白获得合璧。
 
 ## 三尊守护神
 
@@ -74,7 +84,7 @@
 
 点击「分享」可保存水器搭配图。扫码进入游戏，棋盘与存档不会分享出去。
 
-<img src="assets/qr.png" alt="扫码打开路普循环" width="148">
+<img src="assets/qr.png" alt="扫码打开青铜三消" width="148">
 
 ## 本地运行
 
@@ -89,7 +99,9 @@ pnpm dev
 
 ## 存档与素材
 
-进度、材质、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。刷新后火种、熔金余下手数和铭印都保留，4 秒追火机会随页面关闭结束。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 60 张主图和 1,200 帧旋转图。纹饰按游戏画面简化。神像、场景和边框由内置 OpenAI 图像生成工具制作。沿用原题字和 Sound 制作的六段音效，Web Audio 合成出招风声和鼓点。文字使用系统字体。项目尚未指定开源许可证。
+进度、配色、朗读、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。刷新后火种、熔金余下手数和铭印都保留，4 秒追火机会随页面关闭结束。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 60 张主图和 1,200 帧旋转图。纹饰按游戏画面简化。神像、场景、边框和新版题字由内置 OpenAI 图像生成工具制作。沿用 Sound 制作的六段音效，Web Audio 合成出招风声和鼓点。文字使用系统字体。项目代码尚未指定开源许可证。
+
+器名使用 Chen Wang 和 Hugo Pierre Lopez 的 [Audio-CMN](https://github.com/hugolpz/audio-cmn) 普通话音节录音。剪辑、调速和拼接后的音频沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，详见[录音署名](public/sound/credits.txt)。需要重建时，安装 FFmpeg，运行 `node tools/names.mjs <Audio-CMN 的 64k/syllabs 目录>`。
 
 ## 重新渲染
 

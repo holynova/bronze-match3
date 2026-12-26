@@ -1,22 +1,25 @@
 // Short samples supply material and impact. Tiny synthesized transients handle touch
 // feedback immediately, even on the very first interaction before decoding finishes.
+import {createReader} from './pronunciation.js'
 import {N,vessels} from './game.js'
 const clips = ['jade','water','blade','fire','bell','arc']
 const materials = {水器:'water',兵器:'blade',食器:'fire'}
 
 export function createSound() {
-  let ctx, master, limiter, noise, enabled=false
+  let ctx, master, limiter, noise, enabled=false, speaking=true
+  const reader=createReader()
   const buffers=new Map()
   const playing=new Set()
   function stop() {
     for(const source of playing) source.stop()
     playing.clear()
+    reader.stop()
   }
   const load = clips.map(id=>fetch('/sound/'+id+'.mp3')
     .then(r=>r.ok ? r.arrayBuffer() : null).catch(()=>null))
 
-  function unlock() {
-    if (!enabled || !window.AudioContext) return
+  function unlock(force=false) {
+    if ((!enabled && !speaking && force!==true) || !window.AudioContext) return
     if (!ctx) {
       ctx=new AudioContext({latencyHint:'interactive'})
       master=ctx.createGain()
@@ -27,7 +30,9 @@ export function createSound() {
       limiter.ratio.value=5
       limiter.attack.value=.003
       limiter.release.value=.14
-      limiter.connect(master).connect(ctx.destination)
+      const level=ctx.createGain()
+      limiter.connect(level).connect(master).connect(ctx.destination)
+      reader.attach(ctx,master,level)
       load.forEach(async(p,i)=>{
         const bytes=await p
         if (!bytes) return
@@ -39,12 +44,15 @@ export function createSound() {
   }
   document.addEventListener('pointerdown',unlock,{capture:true,passive:true})
   document.addEventListener('keydown',unlock,{capture:true})
-  function enable(value) {
+  function enable(value,narrate){
     enabled=value
-    if (!enabled) stop()
-    if (!ctx) return
-    master.gain.cancelScheduledValues(ctx.currentTime)
-    master.gain.setTargetAtTime(enabled ? .72:0,ctx.currentTime,.008)
+    speaking=narrate
+    reader.enable(narrate)
+    if(!enabled)for(const source of playing)source.stop()
+  }
+  function pronounce(key){
+    unlock(true)
+    if(ctx)reader.replay(key)
   }
   function output(source,pan,amount,filter) {
     playing.add(source)
@@ -129,6 +137,7 @@ export function createSound() {
     }
   }
   function clear(frame,depth) {
+    reader.match(frame.runs,depth)
     if(!enabled || !ctx) return
     const {cleared,bonds,rays,bursts}=frame
     const center=[...cleared].reduce((sum,i)=>sum+i%N,0)/cleared.size
@@ -159,5 +168,5 @@ export function createSound() {
       sample(bursts.length?'fire':'arc',.68,1.12,pan)
     } else if(depth>1) sample('jade',.45,pitch*1.26,-pan,.058)
   }
-  return {enable,cue,clear,stop}
+  return {enable,cue,clear,stop,pronounce,stopReading:reader.stop}
 }

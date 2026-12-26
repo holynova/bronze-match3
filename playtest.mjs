@@ -89,7 +89,10 @@ try {
     let s=await verify()
     assert.equal(s.target,firstTarget)
     assert.equal(await page.locator('#charge i').count(),chargeMax)
-    await checkFinish('bronze')
+    await checkFinish('color')
+    assert.equal(await page.title(),'青铜三消')
+    assert.equal(await page.locator('h1 img').getAttribute('alt'),'青铜三消')
+    assert.equal(await page.getAttribute('#voice','aria-pressed'),'true')
     await picture('game')
     await press(cell(0))
     await chooseFinish('gold')
@@ -119,7 +122,18 @@ try {
     assert.match(await read('#message'),/蓄一格/)
     const moves=options(s.board)
     const bad=s.board.findIndex((_,a)=>a%7!==6 && !moves.some(m=>m.a===a && m.b===a+1))
+    // A rejected pair must not animate either piece into its neighbor's cell.
+    await page.evaluate(()=>{
+      window.badMotions=[]
+      const animate=Element.prototype.animate
+      Element.prototype.animate=function(frames,options){
+        if(this.matches('.piece') && frames.some(f=>f.transform))badMotions.push(frames)
+        return animate.call(this,frames,options)
+      }
+    })
     assert.deepEqual(await swap(bad,bad+1),s)
+    if(!touch)assert.deepEqual(await swap(bad,bad+1,true),s)
+    assert.deepEqual(await page.evaluate(()=>badMotions),[])
     s=await suggested('[data-group="水器"]')
     assert(s.last.水器 && !s.charge)
     await chooseFinish('bronze')
@@ -189,7 +203,8 @@ try {
     await press('#shuffle')
     const newBoard=await verify()
     assert.notDeepEqual(s.board,newBoard.board)
-    assert.deepEqual({...s,board:newBoard.board,embers:newBoard.embers},newBoard)
+    assert.deepEqual({...s,board:newBoard.board,embers:newBoard.embers,last:{},charge:0,fever:0,echo:null},newBoard)
+    assert.equal(await page.locator('.lit,.echo,#charge .on,#hearth.pursuit').count(),0)
     await press('#help')
     await press('#newGame')
     await press('#confirmNew')
@@ -210,7 +225,7 @@ try {
     for(const field of ['exhibit','heat','embers','molten','inscribed'])delete legacy[field]
     await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game})),legacy)
     await page.reload()
-    await checkFinish('bronze')
+    await checkFinish('color')
     assert.deepEqual(await verify(),restore({...legacy,target:firstTarget}))
     await press('#forge')
     assert(await page.locator('[data-up="水器"]').isDisabled())

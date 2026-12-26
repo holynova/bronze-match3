@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>路普循环 · 青铜三消</title>
+  <title>青铜三消</title>
   <meta name="description" content="在 12 个主题展中三消闯关，认识酒器、食器、乐器、车马器等 60 种青铜器与器件，旋转查看器形，学习读音和用途。">
   <link rel="canonical" href="https://bronze-match3.xiaosang.cc/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
-  <meta property="og:title" content="路普循环 · 青铜三消">
+  <meta property="og:title" content="青铜三消">
   <meta property="og:description" content="消钟接铜鼓，消盘接匜。不限步数，游遍十二个主题展，认识六十种青铜器与器件。">
   <meta property="og:url" content="https://bronze-match3.xiaosang.cc/">
   <meta property="og:image" content="https://bronze-match3.xiaosang.cc/cover.jpg">
@@ -25,6 +25,8 @@
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-9q5 6 0 12"/></symbol>
     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24"><path d="M3 7h10M8 4v3M11 7Q10 15 3 19m2-9q2 5 7 8M16 9q3 3 0 6m3-9q5 6 0 12"/></symbol>
+    <symbol id="i-silent" viewBox="0 0 24 24"><path d="M3 7h10M8 4v3M11 7Q10 15 3 19m2-9q2 5 7 8m4-8 5 5m0-5-5 5"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 7 4.6c-2 1-2 1.8-2 2.4M12 20v-.4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
     <symbol id="i-effects" viewBox="0 0 24 24"><path d="m14.5 2-11 12h7.7L9.8 22 21 9.7h-8.1z"/></symbol>
@@ -39,10 +41,11 @@
     <canvas id="wind"></canvas>
   </div>
   <header>
-    <h1><img src="/relic/title.webp" alt="路普循环"><span>三消</span></h1>
+    <h1><img src="/relic/title.webp" alt="青铜三消"></h1>
     <div class="utility">
       <button class="round" id="audio" aria-label="关闭音效"><svg><use href="#i-sound"/></svg></button>
       <button class="round" id="effects" aria-label="关闭特效"><svg><use href="#i-effects"/></svg></button>
+      <button class="round" id="voice" aria-label="关闭器名朗读"><svg><use href="#i-voice"/></svg></button>
       <button class="round" id="help" aria-label="玩法说明" title="玩法说明"><svg><use href="#i-help"/></svg></button>
     </div>
   </header>
@@ -78,20 +81,21 @@
     <footer>
       <button id="forge"><img alt="" src="/relic/forge.webp">强化<span id="balance"></span></button>
       <button id="hint"><img alt="" src="/relic/lantern.webp">提示</button>
-      <button id="shuffle"><img alt="" src="/relic/shuffle.webp">换盘</button>
+      <button id="shuffle" title="换盘会重置神像连击与鸣钟"><img alt="" src="/relic/shuffle.webp">换盘</button>
       <button id="atlas"><img alt="" src="/relic/book.webp">图鉴<span id="album"></span></button>
     </footer>
   </main>
   <div class="extras">
-    <div id="finish" role="group" aria-label="棋子材质">
-      <button data-finish="bronze" aria-pressed="true" title="青铜绿">青铜</button>
+    <div id="finish" role="group" aria-label="棋子配色">
+      <button data-finish="color" aria-pressed="true" title="多色 · 同名器物同色">多色</button>
+      <button data-finish="bronze" aria-pressed="false" title="青铜绿">青铜</button>
       <button data-finish="gold" aria-pressed="false" title="吉金色">吉金</button>
     </div>
     <aside class="release" aria-label="游戏信息">
       <a href="https://github.com/holynova/bronze-match3" rel="noopener noreferrer" target="_blank" data-umami-event="repo_open">GitHub</a>
       <button id="theater" data-umami-event="demo_play">演示</button>
       <button id="share">分享</button>
-      <span>v0.6.0</span>
+      <span>v0.7.0</span>
     </aside>
   </div>
   <noscript>请启用 JavaScript 后重新载入游戏。</noscript>

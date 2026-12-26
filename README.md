@@ -1,6 +1,6 @@
-# Bronze Match 3 · 路普循环
+# Bronze Match 3 · 青铜三消
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.6.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.7.0
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
@@ -8,7 +8,7 @@ Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try match
 
 ![Wine vessels, bells, drums and food vessels on the second board](assets/screenshot.png)
 
-[The same board in gold](assets/gold.png) · [Watch the guardians and Molten Gold](assets/furnace.mp4) · [Mobile view](assets/mobile.png)
+[Patina](assets/bronze.png) · [Gold](assets/gold.png) · [Watch the guardians and hear the names](assets/bronze-match3.mp4) · [Mobile view](assets/mobile.png)
 
 ## Chase fire and collect inscriptions
 
@@ -25,15 +25,25 @@ The design draws on the [successive matches](https://www.pocketgamer.com/treasur
 
 [Exhibition picker](assets/exhibits.png) · [Open the local picker after starting Vite](http://localhost:5198/?tour=1) · [All twelve lineups](README.zh-CN.md#十二个主题展)
 
-Each exhibition puts six pieces on the board in three pairs. In **钟鼓齐鸣**, match bells, then drums to sweep a row. **酒礼六器** explores how people served, drank and displayed wine. A score goal advances the exhibition, looping after twelve. Tap the stage badge or exhibition title to jump ahead or revisit a favorite. A manual switch preserves possible moves, active bonds, score, charge and upgrades. Stars come from score goals.
+Each exhibition puts six pieces on the board in three pairs. In **钟鼓齐鸣**, match bells, then drums to sweep a row. **酒礼六器** explores how people served, drank and displayed wine. A score goal advances the exhibition, looping after twelve. Tap the stage badge or exhibition title to jump ahead or revisit a favorite. A manual switch preserves legal moves, score and upgrades. The guardian chain and bell reset. Stars come from score goals.
 
 The guide covers sixty bronzes and fittings in eight categories. Filter by water, food, wine, music, weapons, chariot and horse fittings, tools or daily life. Each object links to its playable exhibitions. The groups bring together pieces from different places and eras. The [Chinese guide](README.zh-CN.md#十二个主题展) includes museum references on vessel shapes, instruments and fittings.
 
 ## Choose a finish
 
-The board starts in **青铜**, a green patina with worn metallic rims. Choose **吉金** for warm gold and dark recesses. The switch is at the top right on desktop and the bottom left on phones. The bell, upgrades, collection and share card follow your choice. Switching preserves the board, score and active bond.
+New players start in **多色**. Each exhibition has six distinct colors. A bronze keeps its color when it appears in another exhibition. The guide shows its original patina. Choose **青铜** for green patina or **吉金** for warm gold at the top right on desktop or bottom left on phones. A change keeps your board, score and current bond. Existing saves keep their finish.
 
 Look for the twin handles and sun motif on a **盘**, the long spout of an **匜** and the tall stem of a **豆**.
+
+## Hear each name
+
+Use **文** at the top to toggle spoken names independently of sound effects. Matches and cascades announce each name once per move. Objects swept away by a guardian alone stay silent. Starting another match skips any names still waiting to play. Select an object in **图鉴** and tap its pinyin to hear it again.
+
+## Swaps and fresh boards
+
+- Swap two horizontal or vertical neighbors. At least one must land in a row or column of three or more identical pieces. An invalid attempt flashes in place. Hints and swaps share one rule. See [PopCap’s swap rules](https://static-www.ec.popcap.com/support.popcap.com/sites/support.popcap.com/files/BEJ3_11_00983_DS_Manual.pdf#page=6) and [Catlike Coding’s match checks](https://catlikecoding.com/unity/tutorials/prototypes/match-3/).
+- A fresh board has no existing matches and offers a move for all six pieces. Input pauses during cascades. If no move remains, the game announces an [automatic reshuffle](https://ayzastudio.com/blog/how-to-make-a-match-3-game/) and keeps the active chain and bell.
+- Choosing a fresh board, switching exhibitions or reaching a new stage resets the guardian chain, bell charge, double-score effect and four-second bonus window. You keep your score, upgrades, collected fire, remaining Molten Gold moves and inscriptions.
 
 ## Meet the guardians
 
@@ -74,7 +84,9 @@ Open the address Vite prints. Append `?tour=1` for the exhibition picker, or add
 
 ## Data and artwork
 
-Progress, finish, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. Reloading preserves embers, remaining Molten Gold moves and stamps. The four-second bonus window expires when you reload. The public site uses Umami for usage statistics. Blender Cycles renders sixty models in each finish, with a still and twenty turntable frames per object. The guardians, scenery and border were made with built-in OpenAI image generation. The game keeps the original lettering and six Sound effects. Web Audio adds drum hits and a sweep of wind to each cast. The game uses system fonts. No open-source license has been specified.
+Progress, finish, speech, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. Reloading preserves embers, remaining Molten Gold moves and stamps. The four-second bonus window expires when you reload. The public site uses Umami for usage statistics. Blender Cycles renders sixty models in each finish, with a still and twenty turntable frames per object. The guardians, scenery, border and new lettering were made with built-in OpenAI image generation. Sound provided six effects. Web Audio adds drum hits and a sweep of wind to each cast. The game uses system fonts. The code has no specified open-source license.
+
+The names use Mandarin syllables recorded for [Audio-CMN](https://github.com/hugolpz/audio-cmn) by Chen Wang and Hugo Pierre Lopez. The edited audio retains the [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). See [recording credits](public/sound/credits.txt). To rebuild the clips and timing index, install FFmpeg and run `node tools/names.mjs /path/to/audio-cmn/64k/syllabs`.
 
 ## Render assets
 

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import { existsSync } from 'node:fs'
-import { categories, exhibits, vessels } from './collection.js'
+import cues from './name-cues.json' with {type:'json'}
+import { enamelOf, categories, exhibits, vessels } from './collection.js'
 import assert from 'node:assert/strict'
 import { restore, N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
 
@@ -84,8 +85,7 @@ test('a full bell echoes two short strokes, including on high-level saves',()=>{
   assert.equal(frame.points,(frame.cleared.size*10+60)*2)
   assert.equal(state.fever,1)
   assert.equal(state.echo,'水器')
-  s=redeal(state)
-  s=move(s,hint(s,'水器')).state
+  s=move(state,hint(state,'水器')||hint(state)).state
   assert.equal(s.fever,0)
   assert.equal(s.charge,0)
   assert.equal(s.echo,null)
@@ -116,9 +116,10 @@ test('2,000 swaps without a move cap, double-counted blasts or dead boards',()=>
     if (Object.keys(state.last).length>1) both++
     if (frames.length>1) cascades++
     assert.equal(new Set(frames[0].bonds.map(b=>b.group)).size,frames[0].bonds.length)
-    assert.equal(state.charge,s.fever ? 0 : s.charge+Number(frames[0].bonds.length>0))
+    const changed=state.stage!==s.stage
+    assert.equal(state.charge,changed || s.fever ? 0 : s.charge+Number(frames[0].bonds.length>0))
     assert(state.fever<bellHands)
-    assert.deepEqual(new Set(Object.keys(state.last)),new Set(m.runs.map(r=>family(r.type,s))))
+    assert.deepEqual(new Set(Object.keys(state.last)),new Set(changed?[]:m.runs.map(r=>family(r.type,s))))
     if (m.cleared) assert.deepEqual(m.cleared,frames[0].cleared)
     let score=s.score
     for (const [j,frame] of frames.entries()) {
@@ -158,7 +159,7 @@ test('all 60 objects have two complete sets of art and appear in playable pairs'
   }
 })
 
-test('browsing all shows preserves the board, available moves, upgrades and bell',()=>{
+test('switching shows keeps the layout and upgrades, but never invents a prior match',()=>{
   const original={...start(),last:{水器:['盘'],兵器:['剑']},charge:chargeMax,
     score:360,best:540,stars:2,levels:{水器:1,兵器:2,食器:3}}
   const positions=board=>options(board).map(({a,b})=>[a,b])
@@ -168,8 +169,9 @@ test('browsing all shows preserves the board, available moves, upgrades and bell
     s=switchExhibit(s,index)
     assert(validSave(s))
     assert.deepEqual(positions(s.board),moves)
-    assert.deepEqual(switchExhibit(s,0),original)
-    assert.deepEqual(switchExhibit(ring(s),0),ring(original))
+    const expected=index===0?original:{...original,last:{},charge:0}
+    assert.deepEqual(switchExhibit(s,0),expected)
+    if(index)assert.deepEqual(switchExhibit(switchExhibit(ring(original),index),0),expected)
   }
   for(const exhibit of [12,-1,0.5,'2']){
     assert.equal(switchExhibit(s,exhibit),s)
@@ -303,5 +305,45 @@ test('hints rank real first-wave scores, with a separate priority for reachable 
         assert.equal(hit.points,Math.max(...pool.map(f=>f.points)))
       }
     }
+  }
+})
+
+
+test('invalid moves never change the board, fire, streak or bell',()=>{
+  const s=ring({...start(),charge:5,last:{水器:['盘']},heat:3})
+  const snapshot=structuredClone(s)
+  const moves=options(s.board)
+  const randomBefore=seed
+  for(let a=0;a<49;a++)for(let b=a;b<49;b++){
+    if(!moves.some(m=>m.a===a && m.b===b))assert.equal(play(s,a,b,true),undefined)
+  }
+  for(const invalid of ['1',-1,49,0.5,undefined])assert.equal(play(s,0,invalid),undefined)
+  assert.equal(seed,randomBefore)
+  assert.deepEqual(s,snapshot)
+})
+
+test('a fresh board has no active guardian, bell or free bonus',()=>{
+  const armed={...start(),last:{兵器:['剑']},charge:5,heat:3,inscribed:['盘'],stars:3,score:450}
+  for(const s of [armed,ring(armed),{...armed,molten:2,embers:[]}]){
+    const reset=redeal(s)
+    assert.deepEqual(reset,{...s,board:reset.board,embers:reset.embers,last:{},charge:0,fever:0,echo:null})
+    assert(validSave(reset))
+    assert.equal(move(reset,hint(reset,'兵器')).bonds.length,0)
+    const passed=move({...s,score:firstTarget-1},hint(s)).state
+    assert.equal(passed.stage,2)
+    assert.deepEqual(passed.last,{})
+    assert.deepEqual([passed.charge,passed.fever,passed.echo],[0,0,null])
+  }
+})
+
+test('every name has a speech cue and a distinct stable color per exhibition',()=>{
+  assert.deepEqual(Object.keys(enamelOf).sort(),Object.keys(vessels).sort())
+  assert.deepEqual(Object.keys(cues).sort(),Object.keys(vessels).sort())
+  for(const show of exhibits)assert.equal(new Set(show.keys.map(k=>enamelOf[k])).size,6)
+  assert(existsSync(new URL('./public/sound/names.mp3',import.meta.url)))
+  let end=0
+  for(const [start,duration] of Object.values(cues)){
+    assert(start>=end && duration>=200 && duration<=1500)
+    end=start+duration
   }
 })

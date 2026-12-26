@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
+import cues from './name-cues.json' with {type:'json'}
 import { categories,exhibits } from './collection.js'
 import { start, play, ring, chargeMax, vessels, switchExhibit } from './game.js'
 
@@ -25,9 +26,11 @@ try {
   // Observe the real Web Audio nodes without replacing playback or decoding.
   await page.addInitScript(()=>{
     window.samples=[]
+    window.names=[]
     window.decoded=0
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args) {
+      if(this.buffer.duration>30)names.push(args.slice(1).map(t=>Math.round(t*1000)))
       samples.push({seconds:this.buffer.duration,state:this.context.state})
       return start.apply(this,args)
     }
@@ -93,7 +96,7 @@ try {
     await setup(game)
     assert.deepEqual(await page.locator('.bond.lit').evaluateAll(els=>els.map(el=>el.dataset.group)),Object.keys(last))
     await tap(a)
-    await page.waitForFunction(()=>decoded===6)
+    await page.waitForFunction(()=>decoded===7)
     await tap(b)
     if(name==='fire'){
       await page.waitForSelector('#sparks:not([hidden])')
@@ -102,6 +105,9 @@ try {
       assert.deepEqual(await read(),{...settledSave,finish:'gold'})
     }
     await capture(name,samples)
+    const spoken=await page.evaluate(()=>names)
+    const first=play(game,a,b).frames[0].runs[0].type
+    assert.deepEqual(spoken[0],cues[first])
     roll()
     assert.deepEqual((await read()).game,play(game,a,b).state)
   }
@@ -152,7 +158,7 @@ try {
   for(const [name,a,b,durations] of [['wine',4,11,[.32,.76]],['chime',21,22,[.32,.76,2.69]],['drum',31,32,[.32]]]){
     await setup(banquet)
     await tap(a)
-    await page.waitForFunction(()=>decoded===6)
+    await page.waitForFunction(()=>decoded===7)
     await tap(b)
     await capture(name,durations)
     roll()
@@ -161,16 +167,32 @@ try {
   const full={...base,last:{水器:['盘']},charge:chargeMax}
   await setup(full)
   await tap(2)
-  await page.waitForFunction(()=>decoded===6)
+  await page.waitForFunction(()=>decoded===7)
   await page.tap('#bell')
   await capture('bell',[2.69,1.01])
   assert.deepEqual((await read()).game,ring(full))
   await tap(31);await tap(32)
   await capture('cross',[.76,.52])
+  // Redeal in the middle of a real echo. Check the visible HUD and the save.
+  const active=(await read()).game
+  assert.equal(active.fever,1)
+  assert.equal(await page.locator('.bond.lit').count(),3)
+  await page.tap('#shuffle')
+  const reset=(await read()).game
+  assert.deepEqual(reset,{...active,board:reset.board,embers:reset.embers,last:{},charge:0,fever:0,echo:null})
+  assert.notDeepEqual(active.board,reset.board)
+  assert.equal(await page.locator('.bond.lit,.bond.echo,#charge .on,.fever,#hearth.pursuit').count(),0)
+  await page.tap('.water.bond')
+  for(const i of await page.locator('.hinted').evaluateAll(nodes=>nodes.map(n=>+n.dataset.cell)))await tap(i)
+  await settled()
+  assert.equal((await read()).game.charge,0)
+  console.log('Manual redeal resets active bell, HUD, and next-match credit')
+  await setup(base)
+  await page.tap('#voice')
   await page.tap('#effects');await page.tap('#audio')
   await page.reload()
   await ready()
-  for (const id of ['#effects','#audio']) assert.equal(await page.getAttribute(id,'aria-pressed'),'false')
+  for (const id of ['#effects','#audio','#voice']) assert.equal(await page.getAttribute(id,'aria-pressed'),'false')
   await page.evaluate(()=>{
     window.canvasShown=false
     new MutationObserver(()=>window.canvasShown=true).observe(document.getElementById('sparks'),{attributeFilter:['hidden']})
@@ -182,6 +204,12 @@ try {
   for (const i of pair) await tap(i)
   await settled()
   assert.deepEqual(await page.evaluate(()=>[samples.length,canvasShown]),[0,false])
+  await page.tap('#voice')
+  await page.tap('#hint')
+  for(const i of await page.locator('.hinted').evaluateAll(nodes=>nodes.map(n=>+n.dataset.cell)))await tap(i)
+  await settled()
+  await page.waitForFunction(()=>names.length>0)
+  assert(await page.evaluate(()=>samples.every(s=>s.seconds>30)))
   await page.tap('#audio');await page.tap('#effects')
   await page.waitForSelector('#sparks:not([hidden])')
   await page.emulateMedia({reducedMotion:'reduce'})
@@ -217,6 +245,12 @@ try {
         await slider.press('Home')
         await slider.press('ArrowLeft')
         assert.equal(await slider.getAttribute('aria-valuenow'),'342')
+        if(key==='敦' && finish==='gold'){
+          await page.evaluate(()=>names.length=0)
+          await page.tap('.hear')
+          await page.waitForFunction(()=>names.length>0)
+          assert.deepEqual(await page.evaluate(()=>names[0]),cues[key])
+        }
         if(key==='鼎'){
           const {x,y,width}=await slider.boundingBox()
           await page.mouse.move(x+width/4,y+width/2)
@@ -235,6 +269,7 @@ try {
     await page.tap('#close')
   }
   await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.tap('#finish [data-finish=color]')
   for(const [index, exhibit] of exhibits.entries()){
     await page.tap('#tour')
     await page.tap('.shows [data-exhibit="'+index+'"]')
@@ -245,6 +280,8 @@ try {
     await page.waitForFunction(()=>[...document.querySelectorAll('.tile img')].every(img=>img.complete && img.naturalWidth>0))
     assert.deepEqual(await page.locator('.tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.type)),saved.game.board)
     await page.evaluate(()=>Promise.all(document.getElementById('grid').getAnimations().map(anim=>anim.finished)))
+    const colors=await page.locator('.piece').evaluateAll(p=>new Set(p.map(t=>getComputedStyle(t,'::before').backgroundImage)).size)
+    assert.equal(colors,6)
     await photo('show-'+(index+1))
   }
   const beforeDemo=await read()
@@ -282,14 +319,14 @@ try {
       if(document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth) problems.push('overflow')
       const overlap=(a,b)=>Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1 &&
         Math.min(a.right,b.right)>Math.max(a.left,b.left)+1
-      for(const s of ['h1','#help','#audio','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#hearth','#message','footer','.release','#finish']){
+      for(const s of ['h1','#help','#audio','#voice','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#hearth','#message','footer','.release','#finish']){
         const r=rect(s)
         if(r.width && (r.top< -1 || r.left< -1 || r.right>innerWidth+1 || r.bottom>innerHeight+1)) problems.push(s+' clipped')
       }
-      for(const a of ['h1','#help','#audio','#effects']) for(const b of ['.ledger','#bell','.hud','.idol']){
+      for(const a of ['h1','#help','#audio','#voice','#effects']) for(const b of ['.ledger','#bell','.hud','.idol']){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }
-      for(const [a,b] of [['#hearth','#grid'],['#hearth','#message'],['#hearth','footer'],['#tour','.stats span'],['.stats span','#bell'],['#score','#bell'],['#tour','#bell'],['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1'],
+      for(const [a,b] of [['#hearth','#grid'],['#hearth','#message'],['#hearth','footer'],['#tour','.stats span'],['.stats span','#bell'],['#score','#bell'],['#tour','#bell'],['.plate','#grid'],['.release','footer'],['#voice','h1'],['#effects','h1'],['#help','h1'],
         ['#finish','footer'],['#finish','.release'],['#finish','#grid'],['#finish','#help'],['#finish','.idol']]){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }

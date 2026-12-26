@@ -37,6 +37,7 @@ const columns = rows.map((_, c) => rows.map(row => row[c]))
 const axes = [...rows, ...columns]
 const pairs = axes.flatMap(line => line.slice(1).map((b, i) => [line[i], b]))
 export const adjacent = (a, b) =>
+  Number.isInteger(a) && Number.isInteger(b) && a>=0 && b>=0 && a<N*N && b<N*N &&
   Math.abs(a % N - b % N) + Math.abs(Math.floor(a/N) - Math.floor(b/N)) === 1
 const pick = types => types[Math.floor(Math.random() * types.length)]
 
@@ -60,12 +61,19 @@ function swap(board, a, b) {
   return next
 }
 
+// Hints and actual swaps use the same legal move test.
+function exchange(board,a,b) {
+  if(!adjacent(a,b) || board[a]===board[b])return
+  const next=swap(board,a,b)
+  const runs=matches(next)
+  if(runs.some(run=>run.hit.includes(a) || run.hit.includes(b)))return {board:next,runs}
+}
+
 export function options(board) {
   const choices = []
   for (const [a, b] of pairs) {
-    if (board[a] === board[b]) continue
-    const runs = matches(swap(board, a, b))
-    if (runs.length) choices.push({ a, b, runs })
+    const result=exchange(board,a,b)
+    if(result) choices.push({a,b,runs:result.runs})
   }
   return choices
 }
@@ -141,16 +149,18 @@ export function start(previous) {
     best:previous?.best ?? 0, heat:0,molten:0,embers:[],inscribed:previous?.inscribed ?? [],
   })
 }
-export const redeal = state => kindle({...state, board:deal(exhibitOf(state).keys),embers:[]})
+// Only an involuntary deadlock recovery is a continuation of the same board.
+const dealBoard = state => kindle({...state, board:deal(exhibitOf(state).keys),embers:[]})
+const clearBonds = state => ({...state,last:{},charge:0,fever:0,echo:null})
+export const redeal = state => dealBoard(clearBonds(state))
 
 // A manual tour is a bijective rename of the board. This keeps every possible
-// move and the active half of each pair, and can't mint score or stars.
+// move, without fabricating a match between objects from different exhibits.
 export function switchExhibit(state,index) {
   if(!Number.isInteger(index) || !exhibits[index] || index===state.exhibit) return state
   const from=exhibitOf(state).keys, to=exhibits[index].keys
   const translate=key=>to[from.indexOf(key)]
-  const last=Object.fromEntries(Object.entries(state.last).map(([f,keys])=>[f,keys.map(translate)]))
-  return {...state,exhibit:index,board:state.board.map(translate),last}
+  return {...clearBonds(state),exhibit:index,board:state.board.map(translate)}
 }
 export function upgrade(state, group) {
   if (!canUpgrade(state,group)) return state
@@ -261,10 +271,10 @@ export function hint(state,group,seekFire=false) {
 }
 
 export function play(state,a,b,quick=false) {
-  if (!state.board[a] || !state.board[b] || !adjacent(a,b)) return
-  const board = swap(state.board,a,b)
-  let runs = matches(board)
-  if (!runs.length) return
+  const move=exchange(state.board,a,b)
+  if(!move)return
+  const {board}=move
+  let {runs}=move
   const {last,bonds} = activate(state,runs,[a,b])
   const frames = []
   if(state.embers===undefined)state=restore(state)
@@ -309,10 +319,10 @@ export function play(state,a,b,quick=false) {
   if (gained) {
     // Finish every cascade in its original set before dealing the next show.
     const index=((state.exhibit ?? 0)+gained)%exhibits.length
-    current=redeal(switchExhibit(current,index))
+    current=dealBoard(switchExhibit(current,index))
   }
   const shuffle = !gained && !options(current.board).length
-  if (shuffle) current = redeal(current)
+  if (shuffle) current = dealBoard(current)
   current=kindle(current)
   const minted=current.inscribed.slice(state.inscribed.length)
   const completed=exhibits.filter(e=>inscribedCount(state,e)<6 && inscribedCount(current,e)===6)
