@@ -1,26 +1,18 @@
+import {exhibits} from './collection.js'
+export {vessels} from './collection.js'
 export const N = 7
-export const vessels = {
-  豆: ['dòu', '盛佐菜', '用高柄托起一碟腌菜或肉酱。', 'dou.webp'],
-  簋: ['guǐ', '盛黍饭', '双耳圆腹，用来盛煮熟的饭食。', 'gui.webp'],
-  鼎: ['dǐng', '烹煮肉食', '足能支起器身，在腹下生火煮肉。', 'ding.webp'],
-  爵: ['jué', '礼仪酒器', '前有长流，后有尖尾，下有三足。', 'jue.webp'],
-  盘: ['pán', '承接流水', '宽口而浅，接住净手时流下的水。', 'pan.webp'],
-  尊: ['zūn', '盛放酒液', '这件鸮形尊像一只猫头鹰，腹中能盛酒。', 'zun.webp'],
-  匜: ['yí', '浇水净手', '握住后面的把手，水便沿着前面的长流倾出。', 'yi.webp'],
-  钟: ['zhōng', '敲击奏乐', '有的钟敲在正面和侧面，能发出两个不同的音。', 'bell.webp'],
-  簠: ['fǔ', '盛黍饭', '长方形的盛饭器，翻过来的盖也能盛饭。', 'fu.webp'],
-  戈: ['gē', '钩啄敌人', '戈头横装在长柄上，可以钩、啄。', 'ge.webp'],
-  剑: ['jiàn', '劈刺格斗', '剑身有两面刃，尖锋可用来刺击。', 'jian.webp'],
-}
 
+// These three IDs are also the permanent guardian slots in existing saves.
+// Display labels, matching pairs and tile pools come from the active exhibit.
 export const families = {
-  水器: { keys:'盘匜', name:'奔流', color:'water', basic:'纵向 5 格', pair:'冲刷一列' },
-  兵器: { keys:'戈剑', name:'横扫', color:'blade', basic:'横向 5 格', pair:'横扫一行' },
-  食器: { keys:'豆鼎', name:'开宴', color:'feast', basic:'十字 5 格', pair:'炸开 3×3' },
+  水器: { name:'奔流', color:'water', basic:'纵向 5 格', pair:'冲刷一列' },
+  兵器: { name:'横扫', color:'blade', basic:'横向 5 格', pair:'横扫一行' },
+  食器: { name:'开宴', color:'feast', basic:'十字 5 格', pair:'炸开 3×3' },
 }
 export const familyNames = Object.keys(families)
-const types = Object.values(families).map(f => f.keys).join('')
-export const family = key => familyNames.find(f => families[f].keys.includes(key))
+export const exhibitOf = s=>exhibits[s.exhibit ?? 0]
+export const groupFor = (s,slot)=>exhibitOf(s).groups[familyNames.indexOf(slot)]
+export const family = (key,s={})=>familyNames[exhibitOf(s).groups.findIndex(g=>g.keys.includes(key))]
 export const chargeMax = 5
 export const bellHands = 2
 export const pairBonus = 40
@@ -91,7 +83,7 @@ function drop(board, cleared, types) {
 }
 
 // Leave a choice of openings for all three bonds, even after a manual redeal.
-function deal() {
+function deal(types) {
   for (;;) {
     const board = []
     for (const i of cells) {
@@ -108,12 +100,22 @@ function deal() {
 
 export function start(previous) {
   return {
-    board:deal(), score:0, stage:1, floor:0, target:firstTarget, last:{}, charge:0, fever:0, echo:null,
+    exhibit:0, board:deal(exhibits[0].keys), score:0, stage:1, floor:0, target:firstTarget, last:{}, charge:0, fever:0, echo:null,
     stars:previous?.stars ?? 0, levels:previous?.levels ?? {水器:0,兵器:0,食器:0},
     best:previous?.best ?? 0,
   }
 }
-export const redeal = state => ({...state, board:deal()})
+export const redeal = state => ({...state, board:deal(exhibitOf(state).keys)})
+
+// A manual tour is a bijective rename of the board. This keeps every possible
+// move and the active half of each pair, and can't mint score or stars.
+export function switchExhibit(state,index) {
+  if(!Number.isInteger(index) || !exhibits[index] || index===state.exhibit) return state
+  const from=exhibitOf(state).keys, to=exhibits[index].keys
+  const translate=key=>to[from.indexOf(key)]
+  const last=Object.fromEntries(Object.entries(state.last).map(([f,keys])=>[f,keys.map(translate)]))
+  return {...state,exhibit:index,board:state.board.map(translate),last}
+}
 export function upgrade(state, group) {
   if (!canUpgrade(state,group)) return state
   const level = state.levels[group]
@@ -130,7 +132,7 @@ export function ring(state) {
 function activate(state,runs,landing) {
   const last = {}, bonds = []
   for (const run of runs) {
-    const group = family(run.type)
+    const group = family(run.type,state)
     if ((last[group] ??= []).includes(run.type)) continue
     last[group].push(run.type)
     const prev = state.last[group]
@@ -204,7 +206,7 @@ function wave(board,runs,bonds) {
 export function hint(state,group) {
   let best, high = -1
   for (const move of options(state.board)) {
-    if (group && !move.runs.some(r=>family(r.type)===group)) continue
+    if (group && !move.runs.some(r=>family(r.type,state)===group)) continue
     const {bonds} = activate(state, move.runs, [move.a,move.b])
     const board=swap(state.board,move.a,move.b)
     const {cleared}=wave(board,move.runs,bonds)
@@ -226,13 +228,13 @@ export function play(state,a,b) {
     const first = frames.length===0
     const active = first ? bonds : []
     const effects = wave(current.board,runs,active)
-    const {next,from} = drop(current.board,effects.cleared,types)
+    const {next,from} = drop(current.board,effects.cleared,exhibitOf(state).keys)
     const multiplier = first && state.fever ? 2 : Math.min(5,frames.length+1)
     const points = (effects.cleared.size*10 + active.reduce((n,b)=>n+b.points,0))*multiplier
     const score = current.score+points
     const charge = state.fever ? 0 : Math.min(chargeMax, current.charge + Number(active.length>0))
     const after = {...current,board:next,score,charge,last,best:Math.max(current.best,score)}
-    frames.push({before:current,after,from,points,multiplier,bonds:active,...effects})
+    frames.push({runs,before:current,after,from,points,multiplier,bonds:active,...effects})
     current = after
     runs = matches(next)
   }
@@ -245,7 +247,13 @@ export function play(state,a,b) {
     current.stars++
     current.stage++
   }
-  const shuffle = !options(current.board).length
+  const gained=current.stage-state.stage
+  if (gained) {
+    // Finish every cascade in its original set before dealing the next show.
+    const index=((state.exhibit ?? 0)+gained)%exhibits.length
+    current=redeal(switchExhibit(current,index))
+  }
+  const shuffle = !gained && !options(current.board).length
   if (shuffle) current = redeal(current)
   return {frames,state:current,shuffle,bonds}
 }
@@ -253,12 +261,13 @@ export function play(state,a,b) {
 export function validSave(s) {
   const count = n=>Number.isSafeInteger(n)&&n>=0
   return s && Array.isArray(s.board) && s.board.length===N*N &&
-    s.board.every(k=>typeof k==='string' && k.length===1 && types.includes(k)) &&
+    (s.exhibit===undefined || (count(s.exhibit) && s.exhibit<exhibits.length)) &&
+    s.board.every(k=>exhibitOf(s).keys.includes(k)) &&
     [s.score,s.stage,s.floor,s.target,s.best,s.charge,s.fever,s.stars].every(count) &&
     s.floor<=s.score && s.score<s.target && s.stage>0 && s.charge<=chargeMax && s.fever<=3 &&
     (!s.fever || familyNames.includes(s.echo)) &&
     s.last && (!s.charge || currentFamily(s)) &&
     Object.keys(s.last).every(f=>familyNames.includes(f) && Array.isArray(s.last[f]) && s.last[f].length &&
-      s.last[f].every(k=>[...families[f].keys].includes(k))) &&
+      s.last[f].every(k=>groupFor(s,f).keys.includes(k))) &&
     familyNames.every(f=>count(s.levels?.[f])) && !matches(s.board).length && options(s.board).length>0
 }

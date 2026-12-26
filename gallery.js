@@ -1,4 +1,4 @@
-import {vessels} from './game.js'
+import {exhibits,vessels} from './collection.js'
 
 // Keep each turntable unloaded until the player asks to examine that object.
 export function installGallery(sheet,dialog,tap,vesselURL){
@@ -8,7 +8,9 @@ export function installGallery(sheet,dialog,tap,vesselURL){
     tap()
     const list=entry.closest('.atlas'), title=sheet.querySelector('h2')
     const index=sheet.scrollTop, name=entry.dataset.object
-    const [pinyin,use,info]=vessels[name]
+    const [pinyin,use,info,,category,kind]=vessels[name]
+    const places=exhibits.map(({keys,title},i)=>keys.includes(name) ?
+      `<button data-exhibit="${i}">${title} ›</button>` : '').join('')
     list.hidden=true
     title.textContent=name+' · '+pinyin
     const view=document.createElement('section')
@@ -23,12 +25,14 @@ export function installGallery(sheet,dialog,tap,vesselURL){
         <small>正在载入各面…</small>
         <button class="round" disabled aria-label="向右转">›</button>
       </div>
-      <p><b>${use}</b>　${info}</p>
+      <p><b>${category} · ${kind} · ${use}</b><br>${info}</p>
+      <div class="locations"><span>去展中玩</span>${places}</div>
       <div class="buttons"><button>返回图鉴</button></div>`
     sheet.append(view)
     sheet.scrollTop=0
     const canvas=view.querySelector('canvas'), context=canvas.getContext('2d')
-    const label=view.querySelector('small'),[prev,next,back]=view.querySelectorAll('button')
+    const label=view.querySelector('small'),[prev,next]=view.querySelectorAll('.rotate button')
+    const back=view.querySelector('.buttons button')
     const strip=new Image()
     let angle=0,grip
     function render(i){

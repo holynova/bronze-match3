@@ -29,7 +29,10 @@ try {
     const cell = i => '[data-cell="'+i+'"]'
     const wait = () => page.waitForSelector('#grid[aria-busy="false"]')
     const picture = async label => {
-      // Collapsed gallery entries load only when the player expands the collection.
+      await page.evaluate(()=>Promise.all([...document.querySelectorAll('dialog[open] img')].map(img=>{
+        img.loading='eager'
+        return img.decode()
+      })))
       await page.waitForFunction(()=>[...document.images].every(img=>
         img.loading==='lazy' || !img.getClientRects().length || (img.complete && img.naturalWidth>0)))
       await page.screenshot({path:out+'/'+width+'-'+label+'.png',fullPage:true})
@@ -98,8 +101,19 @@ try {
     await press('#help')
     await press('#resume')
     await press('#atlas')
-    assert.equal(await page.locator('.atlas img[src^="/relic/gold/"]').count(),11)
+    assert.equal(await page.locator('.atlas img[src^="/relic/gold/"]').count(),6)
     await picture('atlas-v2')
+    await press('[data-category="乐器"]')
+    await press('[data-object="铜鼓"]')
+    await page.waitForSelector('.turn canvas:not([hidden])')
+    await press('.locations [data-exhibit="1"]')
+    assert.equal(await read('#tour'),'钟鼓齐鸣')
+    assert.equal(await read('.blade .plate span'),'乐器')
+    await press('#stage')
+    await picture('themes')
+    await press('.shows [data-exhibit="0"]')
+    assert.deepEqual(await verify(),s)
+    await press('#atlas')
     await press('#close')
     await press('#bell')
     assert.match(await read('#message'),/蓄一格/)
@@ -120,6 +134,9 @@ try {
     for(let i=0;i<65;i++){
       if (await page.locator('dialog').isVisible()){
         assert(!upgraded && s.stars>=1)
+        assert.equal(s.exhibit,1)
+        assert.equal(await read('#tour'),'钟鼓齐鸣')
+        assert.match(await read('[data-up="水器"] strong'),/青龙 · 酒器/)
         assert.match(await read('[data-up="水器"] small'),/20 → \+30/)
         assert.equal(await page.locator('.duo img[src^="/relic/gold/"]').count(),6)
         await picture('reward')
@@ -189,10 +206,11 @@ try {
     assert.equal((await verify()).levels.兵器,1)
     // Load a pre-balance save. Keep earned ranks and the current board.
     const legacy={...fresh,score:1200,target:1500,levels:{水器:9,兵器:0,食器:0},stars:8}
+    delete legacy.exhibit
     await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game})),legacy)
     await page.reload()
     await checkFinish('bronze')
-    assert.deepEqual(await verify(),{...legacy,target:firstTarget})
+    assert.deepEqual(await verify(),{...legacy,exhibit:0,target:firstTarget})
     await press('#forge')
     assert(await page.locator('[data-up="水器"]').isDisabled())
     assert.match(await read('[data-up="水器"] small'),/60 分/)

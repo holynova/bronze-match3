@@ -1,6 +1,6 @@
 // Short samples supply material and impact. Tiny synthesized transients handle touch
 // feedback immediately, even on the very first interaction before decoding finishes.
-import {N} from './game.js'
+import {N,vessels} from './game.js'
 const clips = ['jade','water','blade','fire','bell','arc']
 const materials = {水器:'water',兵器:'blade',食器:'fire'}
 
@@ -131,6 +131,10 @@ export function createSound() {
     sample('jade',bonds.length ? .35:.72,pitch,pan)
     hit(650*pitch,420*pitch,.082,.15,pan)
     hit(165,64,bonds.length ? .2:.102,.21,pan)
+    const types=new Set(frame.runs.map(run=>run.type))
+    if(types.has('铜鼓')) hit(129,43,.24,.44,pan)
+    if([...types].some(key=>key!=='铜鼓' && vessels[key][4]==='乐器')) sample('bell',.32,1.55,pan)
+    if([...types].some(key=>key!=='禁' && vessels[key][4]==='酒器')) sample('water',.25,1.38,pan)
     if(bonds.length) {
       for(const b of bonds) {
         const side=(b.at%N/(N-1)-.5)*1.2

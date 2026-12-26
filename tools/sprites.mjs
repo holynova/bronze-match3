@@ -1,7 +1,7 @@
 // Format and atlas packer for Cycles PNGs. No image library needed.
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,readdirSync,existsSync} from 'node:fs'
-const root=process.argv[2] || '../atelier/patina'
+const root=process.argv[2] || '../atelier/exhibition'
 const art=process.argv[3] || '../atelier/sanctum/art'
 const webp=(src,dest,...args)=>execFileSync('cwebp',
   ['-quiet','-q','92','-alpha_q','94',...args.map(String),src,'-o','public/'+dest+'.webp'])

@@ -3,7 +3,8 @@ import {createWind} from './elements.js'
 import {installGallery} from './gallery.js'
 import {createFX} from './fx.js'
 import {createSound} from './sound.js'
-import {N, vessels, families, familyNames, family, adjacent, start, hint, play,
+import {categories, exhibits} from './collection.js'
+import {N, vessels, exhibitOf, groupFor, switchExhibit, families, familyNames, family, adjacent, start, hint, play,
   chargeMax, bellHands, pairBonus, firstTarget, currentFamily, ring, upgrade, rank, canUpgrade, validSave, redeal} from './game.js'
 
 const $ = id => document.getElementById(id)
@@ -12,7 +13,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pause = ms => new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : ms))
 const icon = key => `<svg aria-hidden="true"><use href="#i-${key}"/></svg>`
 const vesselURL=(key,spin=false)=>`/${spin?'spin':'relic'}/${finish==='gold'?'gold/':''}${vessels[key][3]}`
-const art = key => `<img ${['簋','簠','爵','尊'].includes(key)?'loading="lazy" ':''}alt="" draggable="false" data-v="${key}" src="${vessels[key]?vesselURL(key):'/relic/'+key+'.webp'}">`
+const art = (key,lazy=false) => `<img ${lazy?'loading="lazy" ':''}alt="" draggable="false" data-v="${key}" src="${vessels[key]?vesselURL(key):'/relic/'+key+'.webp'}">`
 const tiles = Array.from({length:N*N}, (_,i) => {
   const tile = document.createElement('button')
   tile.className = 'tile'
@@ -63,7 +64,8 @@ function tap(i) {
   selected = i
   tiles[i].classList.add('selected')
   const key = state.board[i], [pinyin,use] = vessels[key]
-  say(`<b>${key} ${pinyin}</b>${family(key)} · ${use}　点相邻格交换`)
+  const f=family(key,state)
+  say(`<b>${key} ${pinyin}</b>${vessels[key][4]} · ${use}　${gods[f]}守护`)
   sfx.cue('tap')
 }
 grid.addEventListener('pointerdown',e=>{
@@ -109,6 +111,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(saveKey))
   if (validSave(saved?.game)) {
     state = saved.game
+    state.exhibit ??= 0
     if (state.stage===1) state.target = firstTarget
     // A bell already in progress keeps its remaining hands from the earlier version.
   }
@@ -145,7 +148,7 @@ $('finish').onclick=event=>{
 }
 
 const fmt = n=>n.toLocaleString('en-US')
-const pairNames = f=>[...families[f].keys].join('、')
+const groupLabel = f=>groupFor(state,f).label
 const titleFor = f=>families[f].basic+' · 合璧'+families[f].pair
 const affordable = s=>familyNames.some(f=>canUpgrade(s,f))
 const chips = familyNames.map(f=>{
@@ -161,24 +164,29 @@ const chips = familyNames.map(f=>{
 function paint(s) {
   s.board.forEach((key,i)=>{
     const tile = tiles[i]
-    if (tile.dataset.type === key) return
-    const f = family(key)
+    const f=family(key,s)
+    if (tile.dataset.type === key && tile.dataset.exhibit===String(s.exhibit)) return
+    tile.dataset.exhibit=s.exhibit
     tile.dataset.type = key
     // Keep the current bitmap in place until its replacement is ready to paint.
     const node=piece(i), img=node.firstElementChild
     node.className = 'piece '+families[f].color
     img.dataset.v=key
-    img.src=vesselURL(key)
+    if(img.getAttribute('src')!==vesselURL(key)) img.src=vesselURL(key)
     node.lastElementChild.textContent=key
-    tile.setAttribute('aria-label',`${Math.floor(i/N)+1}行${i%N+1}列 ${f} ${key}`)
+    tile.setAttribute('aria-label',`${Math.floor(i/N)+1}行${i%N+1}列 ${groupFor(s,f).label} ${key}`)
   })
 }
 
 function hud(s) {
   $('stage').innerHTML = `<span>关卡</span><b>${s.stage}</b>`
+  $('tour').textContent=exhibitOf(s).title
+  $('stage').title=$('tour').title='选择主题展 · '+exhibitOf(s).title
+  $('stage').setAttribute('aria-label','第 '+s.stage+' 关，选择主题展')
   $('score').textContent = fmt(s.score)
   $('score').classList.toggle('long',s.score>=1000000)
   $('target').textContent = fmt(s.target)
+  $('target').classList.toggle('long',s.target>=100000)
   $('fill').classList.toggle('started',s.score>s.floor)
   $('fill').style.width = Math.min(100,100*(s.score-s.floor)/(s.target-s.floor))+'%'
   const ready = s.charge===chargeMax
@@ -196,21 +204,25 @@ function hud(s) {
     chip.classList.toggle('lit',lit)
     const casting=s.fever && s.echo===f
     chip.classList.toggle('echo',!!casting)
-    chip.querySelector('small').textContent=casting?'回响':lit?'再消':families[f].keys
-    chip.title = gods[f]+' · '+pairNames(f)+'，'+(lit?'下一手触发':'连续两手触发')+titleFor(f)+'，点此找'+f
-    chip.setAttribute('aria-label',f+' '+pairNames(f)+' '+chip.title)
+    const {label,keys,lesson}=groupFor(s,f)
+    chip.querySelector('.plate span').textContent=label
+    chip.querySelector('small').textContent=casting?'回响':lit?'再消':keys.join('·')
+    chip.querySelector('small').classList.toggle('long',!lit && keys.join('').length>2)
+    chip.title=gods[f]+' · '+keys.join('、')+'，'+lesson+(lit?'下一手触发':'连续两手触发')+titleFor(f)+'，点此找'+label
+    chip.setAttribute('aria-label',label+' '+chip.title)
   })
 }
 
 function cue() {
-  if (state.fever) return `<b>${state.echo}回响</b>消${familyNames.filter(f=>f!==state.echo).join('或')}，两种技能一起释放`
-  if (state.charge===chargeMax) return `<b>点钟留住${currentFamily(state)}</b>${bellHands} 手首消双倍，换类叠加技能`
+  if (state.fever) return `<b>${groupLabel(state.echo)}回响</b>消${familyNames.filter(f=>f!==state.echo).map(groupLabel).join('或')}，两种技能一起释放`
+  if (state.charge===chargeMax) return `<b>点钟留住${groupLabel(currentFamily(state))}</b>${bellHands} 手首消双倍，换类叠加技能`
   const active = Object.keys(state.last)
-  if (!active.length) return '三个同名器物连成线，点上方神像找搭配'
-  if (active.length>1) return active.join('、')+'都已点亮，再消其中一类触发羁绊'
+  if (!active.length) return state.stage===1 && state.exhibit===0 ?
+    '三个同名器物连成线，点关卡牌选展' : exhibitOf(state).groups[0].lesson+' 点神像找搭配'
+  if (active.length>1) return active.map(groupLabel).join('、')+'都已点亮，再消其中一类触发羁绊'
   const f=active[0], key=state.last[f][0]
-  const other=[...families[f].keys].find(k=>k!==key)
-  if (state.last[f].length>1) return `<b>${f}已点亮</b>再消${key}或${other}均可合璧`
+  const other=groupFor(state,f).keys.find(k=>k!==key)
+  if (state.last[f].length>1) return `<b>${groupLabel(f)}已点亮</b>再消${key}或${other}均可合璧`
   return `<b>${key} · ${vessels[key][1]}</b>接${key}${families[f].basic}，接${other}${families[f].pair} +${pairBonus}`
 }
 function say(text='',ms=0) {
@@ -333,13 +345,16 @@ async function attempt(a,b) {
   if (gained) {
     sfx.cue('win')
     fx.reward()
-    say(`<b>目标达成 · 获得 ${gained} 星</b>${affordable(state)?'点「强化」提升羁绊':'下一目标 '+fmt(state.target)}`,2300)
+    reshuffleEffect()
+    say(`<b>第 ${state.stage} 关 · ${exhibitOf(state).title}</b>获得 ${gained} 星，神像蓄力保留`,3000)
     if (previous.stage===1 && affordable(state)) forge(gained)
   } else if (state.charge===chargeMax || state.fever) say()
   else if (result.shuffle) say('没有可行交换，已自动换盘，羁绊保留',1300)
   else if (bonds.length || frames.length>1) {
     const combo = frames.length>1 ? frames.length+' 连消' : ''
-    say(`<b>${summary} ${combo}　+${fmt(state.score-previous.score)}</b>羁绊 ${state.charge}/${chargeMax}`,1300)
+    const pair=bonds.find(b=>b.pair)
+    const note=pair ? groupFor(state,pair.group).lesson : '羁绊 '+state.charge+'/'+chargeMax
+    say(`<b>${summary} ${combo}　+${fmt(state.score-previous.score)}</b>${note}`,pair?2300:1300)
   } else say()
 }
 
@@ -347,7 +362,7 @@ function suggest(group) {
   if (busy) return
   unselect()
   const move = hint(state,group)
-  if (!move) return say('暂时消不了'+group+'，点「换盘」可保留羁绊重排',2400)
+  if (!move) return say('暂时消不了'+groupLabel(group)+'，点「换盘」可保留羁绊重排',2400)
   const {a,b,runs,cleared,bonds} = move
   $('fx').querySelector('.shout')?.remove()
   const arrow = document.createElement('span')
@@ -359,9 +374,9 @@ function suggest(group) {
   for (const i of cleared) tiles[i].classList.add('preview')
   tiles[a].classList.add('hinted')
   tiles[b].classList.add('hinted')
-  const key=(runs.find(r=>group?family(r.type)===group:state.last[family(r.type)])||runs[0]).type
-  const f=family(key)
-  const consequence = bonds.length ? [...new Set(bonds.map(b=>families[b.group].name))].join(' + ')+' · 消 '+cleared.size+' 枚' : '点亮'+f
+  const key=(runs.find(r=>group?family(r.type,state)===group:state.last[family(r.type,state)])||runs[0]).type
+  const f=family(key,state)
+  const consequence = bonds.length ? [...new Set(bonds.map(b=>families[b.group].name))].join(' + ')+' · 消 '+cleared.size+' 枚' : '点亮'+groupLabel(f)
   say(`按箭头交换，消<b>「${key}」</b>${consequence}`)
   sfx.cue('hint')
 }
@@ -409,8 +424,8 @@ function forge(earned=0) {
     const maxed=!Number.isFinite(cost)
     const reward=maxed ? '羁绊 +'+points+' 分' : `羁绊 +${points} → +${rank(level+1).points} 分`
     return `<button class="entry upgrade ${families[f].color}" data-up="${f}" ${canUpgrade(state,f)?'':'disabled'}>
-      <span class="duo">${[...families[f].keys].map(art).join('')}</span>
-      <span><strong>${f} · ${families[f].name}</strong> <em>Lv.${level+1}</em>
+      <span class="duo">${groupFor(state,f).keys.map(key=>art(key)).join('')}</span>
+      <span><strong>${gods[f]} · ${groupLabel(f)}</strong> <em>Lv.${level+1}</em>
       <small>${reward}</small></span>
       <b>${maxed?'已满':art('star')+cost}</b></button>`
   }).join('')
@@ -419,6 +434,7 @@ function forge(earned=0) {
     '点选一项立即强化' : '还差 '+(cheapest-state.stars)+' 星可强化'
   show(earned?'达标！获得 '+earned+' 颗铜星':'羁绊强化',`
     ${earned?art("trophy"):""}<p class="intro">可用 <b>${state.stars} 颗铜星</b>　${guide}</p>
+    <p class="notice">${exhibitOf(state).title} · 强化跟随神像，换展后依然生效</p>
     ${choices}
     <p class="notice">${canSave?'强化永久提高羁绊加分，消除范围由搭配决定。':'浏览器未允许存档，强化仅本次有效。'}</p>
     <div class="buttons"><button id="resume">${affordable(state)?'先攒着，继续玩':'继续玩'}</button></div>`)
@@ -435,8 +451,11 @@ $('sheet').onclick=e=>{
     sfx.cue('upgrade')
     fx.reward()
     announce(families[f].name+'强化！',families[f].color)
-    say(`<b>${f} Lv.${state.levels[f]+1}</b>羁绊加分提升至 +${rank(state.levels[f]).points}`,2000)
+    say(`<b>${gods[f]} Lv.${state.levels[f]+1}</b>羁绊加分提升至 +${rank(state.levels[f]).points}`,2000)
   }
+  if (button.hasAttribute('data-exhibit')) visit(Number(button.dataset.exhibit))
+  if (button.hasAttribute('data-category')) atlas(button.dataset.category)
+  if (button.id==='allShows') tour()
   if (button.id==='resume') dialog.close()
   if (button.id==='showDemo') demo()
   if (button.id==='newGame') show('重新开局？',`
@@ -496,20 +515,59 @@ $('forge').onclick=()=>forge()
 $('theater').onclick=()=>{if(!busy) demo()}
 installGallery($('sheet'),dialog,()=>sfx.cue('tap'),vesselURL)
 $('share').onclick=()=>{if (!busy) shareCard(show,vesselURL)}
-$('atlas').onclick=()=>{
-  const entry=key=>{
-    const [pinyin,use,info]=vessels[key]
-    return `<button class="entry" data-object="${key}">${art(key)}<span><strong>${key} ${pinyin}</strong>${use}<small>${info}</small></span><i aria-hidden="true">›</i></button>`
-  }
-  const list=familyNames.map(f=>`<h3 class="${families[f].color}">${icon(families[f].color)}${gods[f]} · ${f}　${families[f].name}　${titleFor(f)}</h3>`+
-    [...families[f].keys].map(entry).join('')).join('')
-  const extra=Object.keys(vessels).filter(key=>!family(key)&&key!=='钟')
-  show('器物图鉴',`<section class="atlas"><p class="notice">点选器物，左右拖动可看一周</p>${list}<h3>乐器 · 鸣钟</h3>${entry('钟')}
-    <details><summary>更多馆藏 · ${extra.length} 件</summary>${extra.map(entry).join('')}</details></section>`)
+function visit(index) {
+  const next=switchExhibit(state,index)
+  dialog.close()
+  if(next===state) return
+  state=next
+  save()
+  $('fx').replaceChildren()
+  fx.stop()
+  paint(state)
+  hud(state)
+  reshuffleEffect()
+  sfx.cue('shuffle')
+  say(`<b>${exhibitOf(state).title}</b>${exhibitOf(state).groups[0].lesson}`,2800)
 }
+
+function tour(){
+  const cards=exhibits.map(({title,groups},index)=>{
+    const pairs=groups.map(({label,keys})=>`<span>${keys.map(key=>art(key,true)).join('')}<small>${label} · ${keys.join('、')}</small></span>`).join('')
+    return `<button class="exhibit" data-exhibit="${index}" aria-pressed="${index===state.exhibit}">
+      <strong><i>${String(index+1).padStart(2,'0')}</i>${title}<em>${index===state.exhibit?'本展':'进入 ›'}</em></strong>
+      <span class="trios">${pairs}</span></button>`
+  }).join('')
+  show('选择主题展',`<p class="notice">达标进入下一展。换展保留得分、布局和蓄力。</p>
+    <section class="shows">${cards}</section>`)
+}
+$('stage').onclick=$('tour').onclick=tour
+
+function atlas(category='本展'){
+  const here=exhibitOf(state)
+  const entry=key=>{
+    const [pinyin,use,info,,section,kind]=vessels[key]
+    return `<button class="entry" data-object="${key}">${art(key,true)}
+      <span><strong>${key} ${pinyin}</strong>${use}<small>${section} · ${kind}　${info}</small></span><i aria-hidden="true">›</i></button>`
+  }
+  const filters=['本展',...categories].map(c=>
+    `<button data-category="${c}" aria-pressed="${c===category}">${c}</button>`).join('')
+  const objects=Object.keys(vessels).filter(key=>vessels[key][4]===category)
+  const list=category==='本展' ? here.groups.map(({label,keys,lesson},i)=>{
+    const f=familyNames[i]
+    return `<h3 class="${families[f].color}">${icon(families[f].color)}${gods[f]} · ${label}　${titleFor(f)}</h3>
+      <p class="lesson">${lesson}</p>${keys.map(entry).join('')}`
+  }).join('') : objects.map(entry).join('')
+  show('器物图鉴',`<section class="atlas">
+    <div class="filters">${filters}</div>
+    <div class="catalog-count">${category==='本展'?here.title+' · 6 种':category+' · '+objects.length+' 种'} / 共 ${Object.keys(vessels).length} 种<button id="allShows">选择主题展 ›</button></div>
+    ${list}</section>`)
+  if(category!=='本展') $('sheet').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+}
+$('atlas').onclick=()=>atlas()
 $('help').onclick=()=>show('怎么玩',`
   <p><b>无限冲分</b>　拖动或点选相邻两格，横竖凑齐三个同名器物。每枚 10 分，四连清线，五连清同名，交叉炸开一圈。掉落连消从 2 倍逐级升至 5 倍。</p>
-  <p><b>守护神</b>　青龙守水器，白虎守兵器，朱雀守食器。第一手点亮神像，连续两手主动消同类，第二手起每手触发技能。盘接盘纵消 5 格，盘接匜则合璧，冲掉整列并多得 ${pairBonus} 分。兵器横扫，食器十字爆破。掉落和无效交换不打断羁绊。</p>
+  <p><b>十二主题展</b>　从酒器、乐器到车马器，共 60 种。达标换展，第十二展后循环。点关卡牌可直接换展，积分进度不变。图鉴可按用途查找，点器物能转动查看、前往对应展。</p>
+  <p><b>守护神</b>　每展六种器物，两种一组。青龙冲列，白虎扫行，朱雀爆破。第一手点亮神像，连续两手主动消同类，第二手起每手触发技能。首展中，盘接盘纵消 5 格，盘接匜则合璧，冲掉整列并多得 ${pairBonus} 分。掉落和无效交换不打断羁绊。</p>
   <p><b>鸣钟</b>　触发羁绊的每一手蓄一格，满 ${chargeMax} 格可敲钟。随后 ${bellHands} 手自动触发技能，首轮消除得分翻倍。换类可叠加钟记住的基础技能。</p>
   <p><b>棋子材质</b>　点「青铜」或「吉金」切换器物外观。图鉴也会换色，进度保留。</p>
   <p><b>强化</b>　每达标一次得一颗铜星。升级只增加羁绊得分，消除范围看搭配。点神像找消法，换盘保留进度。</p>
@@ -546,7 +604,7 @@ async function demo() {
   ]
   try {
     for (const [label,a,last,echo] of scenes) {
-      let clip={...state,board,last,charge:echo?chargeMax:0,fever:0,echo:null}
+      let clip={...state,exhibit:0,board,last,charge:echo?chargeMax:0,fever:0,echo:null}
       paint(clip)
       hud(clip)
       $('scene').textContent=label
@@ -593,8 +651,9 @@ hud(state)
 say()
 save()
 
-if (new URLSearchParams(location.search).get('demo')==='fx') {
+const query=new URLSearchParams(location.search)
+if (query.get('demo')==='fx') {
   show('声光演示',`${art('jade')}<p class="intro">奔流 · 横扫 · 开宴 · 鸣钟合击</p>
     <p class="notice">约 9 秒，沿用当前音效与动效设置。演示不计分，结束后回到原棋局。</p>
     <div class="buttons"><button id="resume">直接玩</button><button class="primary" id="showDemo" data-umami-event="demo_play">播放演示</button></div>`)
-}
+} else if (query.get('tour')==='1') tour()

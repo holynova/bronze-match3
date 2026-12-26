@@ -1,5 +1,5 @@
 import {stamp} from './elements.js'
-import {N,families} from './game.js'
+import {N,families,vessels} from './game.js'
 
 // All positions use grid coordinates. The rectangular phone board and the square
 // desktop board share the same paths. The simulation's random stream is untouched.
@@ -524,6 +524,29 @@ export function createFX(canvas,grid,bell) {
       glow(x,y,r*.94,color,alpha*.65,.08)
     },delay)
   }
+  // Only the objects actually matched produce these accents, never collateral hits.
+  function accent({type,hit}) {
+    const category=vessels[type][4]
+    const {x,y}=point(hit[Math.floor(hit.length/2)])
+    if(category==='乐器'){
+      const color=type==='铜鼓'?colors.gold:'#a3ffde'
+      for(let n=0;n<3;n++)animate(415,t=>{
+        const r=.16+out(t)*1.38
+        circle(x,y,r,color,(1-t)**1.5,.032-.021*t)
+      },n*61)
+    }else if(category==='酒器' && type!=='禁'){
+      const drops=Array.from({length:10},()=>[between(-.95,.95),between(.65,1.8)])
+      animate(418,t=>{
+        const r=.15+out(t)*.9
+        circle(x,y,r,colors.gold,1-t,.03,r*.36)
+        for(const [dx,dy] of drops){
+          const px=x+dx*t,py=y-dy*t+1.85*t*t
+          glow(px,py,.095,colors.gold,1-t)
+          circle(px,py,.021,white,1-t,.016,.037)
+        }
+      })
+    }
+  }
   function clear(frame,depth) {
     if(!begin()) return
     const {bonds,rays,bursts,cleared,before}=frame
@@ -539,6 +562,7 @@ export function createFX(canvas,grid,bell) {
         if(source!==undefined)invoke(group,point(source),false)
       }
     }
+    frame.runs.forEach(accent)
     for(const [i,id] of hits.entries()){
       const p=point(id)
       impact(p,glints[grid.dataset.finish],strong,Math.min(i*9,64))

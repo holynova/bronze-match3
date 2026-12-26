@@ -1,20 +1,22 @@
 import test from 'node:test'
+import { existsSync } from 'node:fs'
+import { categories, exhibits, vessels } from './collection.js'
 import assert from 'node:assert/strict'
-import { N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, families, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
+import { N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
 
 // Fixed random stream for repeatable drops, isolated to this test process.
 let seed = 276
 Math.random = ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const move = (s,{a,b})=>play(s,a,b)
 const simple = (s,f)=>options(s.board).find(m=>m.runs.length===1 &&
-  m.runs[0].hit.length===3 && family(m.runs[0].type)===f)
+  m.runs[0].hit.length===3 && family(m.runs[0].type,s)===f)
 
 for (const f of familyNames) {
   test(f+' same name, paired names, charge and upgrades',()=>{
     let s=start()
     while (!simple(s,f)) s=redeal(s)
     const m=simple(s,f)
-    const key=m.runs[0].type, other=[...families[f].keys].find(k=>k!==key)
+    const key=m.runs[0].type, other=groupFor(s,f).keys.find(k=>k!==key)
     const first=move(s,m)
     assert.deepEqual(first.state.last,{[f]:[key]})
     assert.equal(first.bonds.length,0)
@@ -116,7 +118,7 @@ test('2,000 swaps without a move cap, double-counted blasts or dead boards',()=>
     assert.equal(new Set(frames[0].bonds.map(b=>b.group)).size,frames[0].bonds.length)
     assert.equal(state.charge,s.fever ? 0 : s.charge+Number(frames[0].bonds.length>0))
     assert(state.fever<bellHands)
-    assert.deepEqual(new Set(Object.keys(state.last)),new Set(m.runs.map(r=>family(r.type))))
+    assert.deepEqual(new Set(Object.keys(state.last)),new Set(m.runs.map(r=>family(r.type,s))))
     if (m.cleared) assert.deepEqual(m.cleared,frames[0].cleared)
     let score=s.score
     for (const [j,frame] of frames.entries()) {
@@ -130,4 +132,79 @@ test('2,000 swaps without a move cap, double-counted blasts or dead boards',()=>
   }
   assert(cascades>0 && both>0)
   console.log({cascades,automaticRedeals:swaps,doubleMatches:both,stage:s.stage})
+})
+
+
+test('all 60 objects have two complete sets of art and appear in playable pairs',()=>{
+  const names=Object.keys(vessels)
+  assert.equal(names.length,60)
+  assert.equal(categories.length,8)
+  assert.equal(exhibits.length,12)
+  assert.deepEqual(new Set(exhibits.flatMap(e=>e.keys)),new Set(names))
+  assert.equal(new Set(names.map(name=>vessels[name][3])).size,names.length)
+  for(const name of names){
+    const data=vessels[name]
+    assert.equal(data.length,6)
+    assert(data.every(Boolean))
+    for(const finish of ['','gold/']) for(const dir of ['relic','spin']){
+      const url=new URL('./public/'+dir+'/'+finish+data[3],import.meta.url)
+      assert(existsSync(url),url.pathname)
+    }
+  }
+  for(const exhibit of exhibits){
+    assert.equal(exhibit.groups.length,3)
+    assert.equal(new Set(exhibit.keys).size,6)
+    for(const group of exhibit.groups) assert.equal(group.keys.length,2)
+  }
+})
+
+test('browsing all shows preserves the board, available moves, upgrades and bell',()=>{
+  const original={...start(),last:{水器:['盘'],兵器:['剑']},charge:chargeMax,
+    score:360,best:540,stars:2,levels:{水器:1,兵器:2,食器:3}}
+  const positions=board=>options(board).map(({a,b})=>[a,b])
+  const moves=positions(original.board)
+  let s=original
+  for(const index of exhibits.keys()){
+    s=switchExhibit(s,index)
+    assert(validSave(s))
+    assert.deepEqual(positions(s.board),moves)
+    assert.deepEqual(switchExhibit(s,0),original)
+    assert.deepEqual(switchExhibit(ring(s),0),ring(original))
+  }
+  for(const exhibit of [12,-1,0.5,'2']){
+    assert.equal(switchExhibit(s,exhibit),s)
+    assert(!validSave({...s,exhibit}))
+  }
+  assert(!validSave({...s,board:original.board}))
+  assert(!validSave({...s,last:original.last}))
+  const {exhibit,...legacy}=original
+  assert(validSave(legacy))
+  assert.equal(exhibitOf(legacy),exhibits[0])
+})
+
+test('every object can start and complete a bond, and each goal advances the tour',()=>{
+  for(const [index,show] of exhibits.entries()){
+    const s=redeal(switchExhibit(start(),index))
+    const moves=options(s.board)
+    for(const [i,group] of show.groups.entries()){
+      const slot=familyNames[i]
+      assert(hint(s,slot).runs.some(r=>group.keys.includes(r.type)))
+      for(const key of group.keys){
+        const m=moves.find(m=>m.runs.some(r=>r.type===key))
+        assert(m,show.title+' '+key)
+        assert.equal(family(key,s),slot)
+        const other=group.keys.find(k=>k!==key)
+        const result=move({...s,last:{[slot]:[other]}},m)
+        const bond=result.bonds.find(b=>b.group===slot)
+        assert(bond.pair)
+        assert.equal(bond.points,rank(0).points+pairBonus)
+        assert(validSave(result.state))
+      }
+    }
+    const {frames,state}=move({...s,score:firstTarget-1},hint(s))
+    assert(frames.every(frame=>frame.after.board.every(key=>show.keys.includes(key))))
+    assert.equal(state.exhibit,(index+1)%exhibits.length)
+    assert.equal(state.stars,1)
+    assert(validSave(state))
+  }
 })

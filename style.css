@@ -77,7 +77,7 @@ main{position:relative;width:var(--size);container-type:inline-size;display:flex
 #stage::after{inset:0 2px;z-index:-1;background:linear-gradient(90deg,#841e12,#cc512b 50%,#801b12);box-shadow:inset 0 3px 9px #4f140a}
 #stage b{font:800 clamp(19px,5.4cqw,30px)/1.1 var(--number);margin-bottom:6%}
 .scoreboard{flex:1;min-width:0}
-.stats{display:flex;align-items:center;justify-content:space-between;font-size:clamp(11px,2.9cqw,15px);white-space:nowrap;line-height:1.1;color:#d6e3da}
+.stats{container:score-line / inline-size;display:flex;align-items:center;justify-content:space-between;font-size:clamp(11px,2.9cqw,15px);white-space:nowrap;line-height:1.1;color:#d6e3da}
 #target{margin-left:.15em;color:#ffebbc;font:700 1.08em/1 var(--number)}
 #score{display:block;width:max-content;transform-origin:left center;color:var(--gold);text-shadow:0 2px 0 #714419,0 0 12px #e99b253d;font:800 clamp(26px,6.5cqw,36px)/1.16 var(--number);letter-spacing:.02em}
 #score.long{font-size:clamp(21px,5.36cqw,30px);line-height:1.34}
@@ -241,8 +241,8 @@ dialog .notice{font-size:13px;text-align:center;color:#c1d8d5}
   #stage::before,#stage::after{clip-path:polygon(0 50%,12% 0,88% 0,100% 50%,88% 100%,12% 100%)}
   .scoreboard{width:100%;height:auto;flex:none;display:flex;flex-direction:column;align-items:center;gap:1px}
   .stats{display:contents}
-  .stats span:first-child{font:700 clamp(12px,1.9svh,17px)/1.2 var(--serif);color:#f7daa8;letter-spacing:.17em;padding-left:.17em}
-  .stats span+span{order:3;font-size:clamp(12px,1.7svh,17px);margin-top:1.1svh}
+  .stats #tour{font:700 clamp(13px,1.9svh,17px)/1.2 var(--serif);letter-spacing:.06em}
+  .stats span{order:3;font-size:clamp(12px,1.7svh,17px);margin-top:1.1svh}
   #score{font-size:clamp(29px,min(4.7svh,3.35vw),54px);transform-origin:center}
   #score.long{font-size:min(2.3vw,34px)}
   .meter{width:93%;height:clamp(6px,1.1svh,13px)}
@@ -350,8 +350,7 @@ dialog .notice{font-size:13px;text-align:center;color:#c1d8d5}
 @media (max-width:440px){
   .plate{gap:.38em}
   .plate small{display:none}
-  .bond.lit .plate span{display:none}
-  .bond.lit .plate small{display:block;font-size:1em;padding-left:.29em}
+  .bond.lit .plate small{display:block;font-size:.86em;padding-left:.3em}
   dialog{font-size:14px;padding:9px 7px}
   #sheet{padding:0 6px 8px}
   h2{font-size:20px;padding-top:7px}
@@ -439,3 +438,70 @@ dialog .notice{font-size:13px;text-align:center;color:#c1d8d5}
 .buttons.sharing{gap:8px;margin-top:10px;flex-wrap:wrap}
 .sharing button{padding:4px 11px;font-size:14px}
 .sharing button:disabled{opacity:.5}
+
+/* The score tier and the chosen exhibition can change independently. */
+#tour{color:#ffe1a0;font:700 clamp(11px,6.25cqw,16px)/1.1 var(--serif);white-space:nowrap;text-shadow:0 1px 2px #000}
+#tour::after{content:"";margin-left:.37em;display:inline-block;border:.32em solid transparent;border-top:.42em solid #ffce73;vertical-align:-.2em}
+#tour:hover,#stage:hover{filter:brightness(1.22)}
+.plate:has(.long){gap:.25em}
+.plate small.long{font-size:.7em;letter-spacing:0}
+.plate strong,.plate span,.plate small,.piece span{white-space:nowrap}
+#sheet:has(.shows) .notice{margin:0 0 12px}
+.shows{display:grid;gap:10px}
+.exhibit{display:block;width:100%;padding:10px 6px 9px;border:1px solid #a1885187;border-radius:7px;background:linear-gradient(122deg,#14302e,#051b21);box-shadow:inset 0 1px #fff1,inset 0 -4px 9px #0003}
+.exhibit[aria-pressed=true],.filters [aria-pressed=true]{border-color:#edbd63;background:linear-gradient(146deg,#355746,#0d3030);box-shadow:inset 0 0 12px #f7c15928}
+.exhibit strong{padding:0 6px;display:flex;gap:.55em;align-items:center;font:700 18px/1.27 var(--serif);color:#ffe5a9;letter-spacing:.07em}
+.exhibit i{color:#d3ac69;font:600 13px/1 var(--number)}
+.exhibit em{font:600 13px/1.35 var(--serif);letter-spacing:.04em;color:#ffe3a4;margin-left:auto}
+.exhibit[aria-pressed=true] em{color:#9bfbd5}
+.trios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+.trios>span{display:grid;grid-template-columns:1fr 1fr;gap:3px;justify-items:center;align-items:center}
+.trios>span+span{border-left:1px solid #cbad692b}
+.trios img{width:88%;height:clamp(29px,10vw,49px);object-fit:contain;filter:drop-shadow(0 2px 1px #0009)}
+.trios small{grid-column:span 2;font:600 clamp(10px,2.8vw,13px)/1.35 var(--serif);color:#efdfbc;white-space:nowrap}
+.filters{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+.filters button,.locations button{border:1px solid #b28c4b80;background:#081f20a6;border-radius:5px;padding:7px;color:#eed8ac;font-weight:600}
+.filters button{flex:1 0 17%;font-size:14px;padding:8px 3px}
+.filters button[aria-pressed=true]{color:#ffeba2}
+.locations{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#c3d8cc}
+.catalog-count{display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px;font-size:13px;color:#bfdbd1}
+#allShows{color:var(--gold);padding:4px 0}
+.atlas .lesson{font-size:14px;line-height:1.5;margin:2px 0 5px;color:#f0e0c2}
+.atlas .entry>img{flex:none}
+.atlas h3{font-size:clamp(13px,3.45vw,16px);line-height:1.45}
+.specimen p{font-size:14px}
+@media (hover:hover){
+  .exhibit:hover,.filters button:hover,.locations button:hover{border-color:var(--gold);filter:brightness(1.2)}
+}
+@media (max-width:380px){
+  .trios small{font-size:10px}
+  .exhibit{padding-inline:1px}
+  .filters{gap:4px}
+  .filters button{font-size:13px}
+  .catalog-count{font-size:12px}
+}
+@container score-line (width < 154px) {
+  .stats span{font-size:10px}
+  #target{font-size:10px;letter-spacing:-.015em}
+}
+@container score-line (121px <= width < 137px) {
+  .stats:has(#target.long) span{font-size:0}
+  .stats:has(#target.long) span::before{
+    content:"";display:inline-block;width:8px;height:10px;vertical-align:-1px;margin-right:2px;
+    background:var(--paper);clip-path:polygon(0 0,100% 23%,20% 62%,20% 100%,0 100%)
+  }
+}
+@media (max-height:660px) and (max-aspect-ratio:5/4){
+  #score.long{font-size:clamp(16px,6.4cqw,20px)}
+  #message{line-height:1.3}
+  .bond.lit .plate small{display:none}
+}
+@media (max-aspect-ratio:5/4) and (max-width:790px){
+  .plate small.long{display:none}
+}
+@container score-line (width < 121px) {
+  .stats:has(#target.long) span{font-size:0}
+  #tour{font-size:10px}
+  #tour::after{margin-left:.18em}
+  #target{letter-spacing:-.04em}
+}

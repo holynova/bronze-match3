@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
-import { start, play, ring, chargeMax, vessels } from './game.js'
+import { categories,exhibits } from './collection.js'
+import { start, play, ring, chargeMax, vessels, switchExhibit } from './game.js'
 
 const safari=process.argv.includes('--webkit')
 const out=safari ? '.playtest/webkit':'.playtest'
@@ -14,9 +15,12 @@ try {
   browser=await (safari?webkit:chromium).launch(safari || process.argv.includes('--chromium') ? {} : {channel:'chrome'})
   const page=await browser.newPage({viewport:{width:539,height:963},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
   page.setDefaultTimeout(4200)
-  const errors=[]
+  const errors=[], loaded=new Set()
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('response',r=>{if (r.status()>=400) errors.push(r.url())})
+  page.on('response',r=>{
+    loaded.add(new URL(r.url()).pathname)
+    if (r.status()>=400) errors.push(r.url())
+  })
   const url=server.resolvedUrls.local[0].replace(/\/$/,'')
   // Observe the real Web Audio nodes without replacing playback or decoding.
   await page.addInitScript(()=>{
@@ -101,6 +105,16 @@ try {
     roll()
     assert.deepEqual((await read()).game,play(game,a,b).state)
   }
+  const banquet=switchExhibit(base,1)
+  for(const [name,a,b,durations] of [['wine',4,11,[.32,.76]],['chime',21,22,[.32,.76,2.69]],['drum',31,32,[.32]]]){
+    await setup(banquet)
+    await tap(a)
+    await page.waitForFunction(()=>decoded===6)
+    await tap(b)
+    await capture(name,durations)
+    roll()
+    assert.deepEqual((await read()).game,play(banquet,a,b).state)
+  }
   const full={...base,last:{水器:['盘']},charge:chargeMax}
   await setup(full)
   await tap(2)
@@ -135,43 +149,61 @@ try {
     await page.tap('#finish [data-finish="'+finish+'"]')
     assert.deepEqual(await read(),{...beforeStyle,finish})
     await page.tap('#atlas')
-    await page.tap('summary')
-    await page.locator('details .entry').last().scrollIntoViewIfNeeded()
-    await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
-    assert.equal(await page.locator('.atlas .entry').count(),11)
-    await photo('collection-'+finish)
-    const objects=await page.locator('.atlas [data-object]').evaluateAll(els=>els.map(e=>e.dataset.object))
-    assert.equal(new Set(objects).size,11)
+    const visited=new Set()
     const slider=page.locator('.turn canvas')
-    for(const key of objects){
-      await page.locator('[data-object="'+key+'"]').tap()
-      await slider.waitFor({state:'visible'})
-      const file=(finish==='gold'?'gold/':'')+vessels[key][3]
-      assert.equal(await page.getAttribute('.turn img','src'),'/relic/'+file)
-      assert(await page.evaluate(src=>performance.getEntriesByType('resource').some(e=>e.name.endsWith(src)),'/spin/'+file))
-      const front=await slider.evaluate(c=>c.toDataURL())
-      await page.locator('.rotate button').last().tap()
-      assert.equal(await slider.getAttribute('aria-valuenow'),'18')
-      assert(front!==await slider.evaluate(c=>c.toDataURL()),key+' did not rotate')
-      await slider.press('Home')
-      await slider.press('ArrowLeft')
-      assert.equal(await slider.getAttribute('aria-valuenow'),'342')
-      if(key==='鼎'){
-        const {x,y,width}=await slider.boundingBox()
-        await page.mouse.move(x+width/4,y+width/2)
-        await page.mouse.down()
-        await page.mouse.move(x+width*.75,y+width/2,{steps:6})
-        await page.mouse.up()
-        assert.equal(await slider.getAttribute('aria-valuenow'),'162')
-        await photo('turn-'+finish)
+    for (const category of categories){
+      await page.tap('[data-category="'+category+'"]')
+      const objects=await page.locator('.atlas [data-object]').evaluateAll(els=>els.map(e=>e.dataset.object))
+      assert.deepEqual(objects,Object.keys(vessels).filter(name=>vessels[name][4]===category))
+      await page.evaluate(()=>Promise.all([...document.querySelectorAll('.atlas img')].map(img=>{
+        img.loading='eager'
+        return img.decode()
+      })))
+      if(category==='酒器')await photo('collection-'+finish)
+      for(const key of objects){
+        visited.add(key)
+        await page.locator('[data-object="'+key+'"]').tap()
+        await slider.waitFor({state:'visible'})
+        const file=(finish==='gold'?'gold/':'')+vessels[key][3]
+        assert.equal(await page.getAttribute('.turn img','src'),'/relic/'+file)
+        assert(loaded.has('/spin/'+file),file+' turntable not requested')
+        const front=await slider.evaluate(c=>c.toDataURL())
+        await page.locator('.rotate button').last().tap()
+        assert.equal(await slider.getAttribute('aria-valuenow'),'18')
+        assert(front!==await slider.evaluate(c=>c.toDataURL()),key+' did not rotate')
+        await slider.press('Home')
+        await slider.press('ArrowLeft')
+        assert.equal(await slider.getAttribute('aria-valuenow'),'342')
+        if(key==='鼎'){
+          const {x,y,width}=await slider.boundingBox()
+          await page.mouse.move(x+width/4,y+width/2)
+          await page.mouse.down()
+          await page.mouse.move(x+width*.75,y+width/2,{steps:6})
+          await page.mouse.up()
+          assert.equal(await slider.getAttribute('aria-valuenow'),'162')
+          await photo('turn-'+finish)
+        }
+        await page.locator('.specimen .buttons button').tap()
+        assert(await page.locator('.atlas').isVisible())
       }
-      await page.locator('.specimen .buttons button').tap()
-      assert(await page.locator('.atlas').isVisible())
     }
-    console.log(finish,'rotated',objects.join('、'))
+    assert.equal(visited.size,60)
+    console.log(finish,'rotated',visited.size)
     await page.tap('#close')
   }
   await page.emulateMedia({reducedMotion:'no-preference'})
+  for(const [index, exhibit] of exhibits.entries()){
+    await page.tap('#tour')
+    await page.tap('.shows [data-exhibit="'+index+'"]')
+    const saved=await read()
+    assert.deepEqual(saved.game,switchExhibit(beforeStyle.game,index))
+    assert.equal(await page.innerText('#tour'),exhibit.title)
+    assert.deepEqual(await page.locator('.plate span').allTextContents(),exhibit.groups.map(g=>g.label))
+    await page.waitForFunction(()=>[...document.querySelectorAll('.tile img')].every(img=>img.complete && img.naturalWidth>0))
+    assert.deepEqual(await page.locator('.tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.type)),saved.game.board)
+    await page.evaluate(()=>Promise.all(document.getElementById('grid').getAnimations().map(anim=>anim.finished)))
+    await photo('show-'+(index+1))
+  }
   const beforeDemo=await read()
   await page.goto(url+'/?demo=fx')
   await photo('demo')
@@ -196,6 +228,7 @@ try {
   await page.waitForFunction(()=>[...document.querySelectorAll('.piece img')].every(img=>
     img.complete && img.naturalWidth && img.dataset.v===img.closest('.tile').dataset.type))
   console.log('Demonstration complete, skip and saved game OK')
+  await setup({...beforeDemo.game,stage:76,score:1900000,floor:1890000,target:1976000})
   for (const [width,height] of [[320,568],[375,667],[480,320],[568,320],[390,844],[412,915],[768,1024],[844,390],[667,375],[1024,768],[1000,800],[1280,800],[1366,768],[1536,960]]) {
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
@@ -212,7 +245,7 @@ try {
       for(const a of ['h1','#help','#audio','#effects']) for(const b of ['.ledger','#bell','.hud','.idol']){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }
-      for(const [a,b] of [['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1'],
+      for(const [a,b] of [['#tour','.stats span'],['.stats span','#bell'],['#score','#bell'],['#tour','#bell'],['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1'],
         ['#finish','footer'],['#finish','.release'],['#finish','#grid'],['#finish','#help'],['#finish','.idol']]){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }
