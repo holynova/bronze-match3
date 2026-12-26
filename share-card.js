@@ -14,11 +14,11 @@ async function load(path) {
   return img
 }
 
-async function renderCard() {
+async function renderCard(vesselURL) {
   const pieces=['盘','匜']
   const [scene,logo,qr,...sprites]=await Promise.all([
     load('/relic/moon.webp'),load('/relic/title.webp'),load(qrUrl),
-    ...pieces.map(key=>load('/relic/'+vessels[key][3]))
+    ...pieces.map(key=>load(vesselURL(key)))
   ])
   await document.fonts.ready
   const canvas=document.createElement('canvas')
@@ -68,7 +68,7 @@ async function renderCard() {
   },'image/png'))
 }
 
-export async function shareCard(show) {
+export async function shareCard(show,vesselURL) {
   track('share_card_open')
   show('分享游戏',`<div id="shareCard"></div>
     <p id="shareStatus" class="notice" aria-live="polite">正在绘制分享图…</p>
@@ -94,7 +94,7 @@ export async function shareCard(show) {
     }
   }
   try {
-    const file=await renderCard()
+    const file=await renderCard(vesselURL)
     if(!dialog.open || !container.isConnected)return
     const src=URL.createObjectURL(file)
     dialog.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(src),30000),{once:true})

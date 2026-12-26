@@ -1,6 +1,6 @@
 # Bronze Match 3 · 路普循环
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.4.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.4.1
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
@@ -8,7 +8,13 @@ Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try match
 
 ![The Azure Dragon lights up over a bronze board flanked by braziers](assets/screenshot.png)
 
-[Watch the short gameplay recording](assets/demo.mp4) · [Mobile view](assets/mobile.png)
+[The same board in gold](assets/gold.png) · [Gameplay recording](assets/demo.mp4) · [Mobile view](assets/mobile.png)
+
+## Choose a finish
+
+The board starts in **青铜**, a green patina with worn metallic rims. Choose **吉金** for warm gold and dark recesses. The switch is at the top right on desktop and the bottom left on phones. The bell, upgrades, collection and share card follow your choice. Switching preserves the board, score and active bond.
+
+Look for the twin handles and sun motif on a **盘**, the long spout of an **匜** and the tall stem of a **豆**.
 
 ## Meet the guardians
 
@@ -49,18 +55,19 @@ Open the address Vite prints. Add `?demo=fx` and tap **播放演示** for a nine
 
 ## Data and artwork
 
-Progress and sound preferences stay in this browser for this site. Local and public games have separate saves. The public site uses Umami for usage statistics. Blender Cycles renders the models as sprites with stylized enamel finishes. The guardians, scenery and border were made with built-in OpenAI image generation. The game keeps the original lettering and six Sound effects. Web Audio adds a sweep of wind to each cast. The game uses system fonts. No open-source license has been specified.
-
+Progress, finish, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. The public site uses Umami for usage statistics. Blender Cycles renders eleven models in each finish, with a still and twenty turntable frames per object. The guardians, scenery and border were made with built-in OpenAI image generation. The game keeps the original lettering and six Sound effects. Web Audio adds a sweep of wind to each cast. The game uses system fonts. No open-source license has been specified.
 
 ## Render assets
 
 The game runs directly from the included WebP files. To rebuild them, install Blender 5, FFmpeg and cwebp. Run these commands from the repository root.
 
 ```sh
-blender -b -t 6 --python-exit-code 1 -P tools/foundry.py
-blender -b -t 6 --python-exit-code 1 -P tools/foundry.py -- --spin
+for finish in bronze gold; do
+  blender -b -t 6 --python-exit-code 1 -P tools/foundry.py -- --finish "$finish"
+  blender -b -t 6 --python-exit-code 1 -P tools/foundry.py -- --finish "$finish" --spin
+done
 node tools/sprites.mjs
 node tools/elements.mjs
 ```
 
-The Blender scene and transparent PNGs go into `../atelier/sanctum/`. Rendering skips existing frames. For a fresh render, pass `--out DIR` after the Blender argument separator and run `node tools/sprites.mjs DIR`. Without the original paintings, the packer keeps the included guardians, border and scenery. The last command bakes animated flame, foam and dust textures.
+The scenes and transparent PNGs go into `../atelier/patina/bronze/` and `../atelier/patina/gold/`. Use `--finish props` without `--spin` to render the separate props. Blender skips existing PNGs. For a fresh render, add the same `--out DIR` to each Blender invocation after the argument separator, then run `node tools/sprites.mjs DIR`. Without the original paintings, the packer keeps the included guardians, border and scenery. The last command bakes animated flame, foam and dust textures.

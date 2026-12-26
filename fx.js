@@ -4,7 +4,7 @@ import {N,families} from './game.js'
 // All positions use grid coordinates. The rectangular phone board and the square
 // desktop board share the same paths. The simulation's random stream is untouched.
 const colors={water:'#20caff', blade:'#56ffac', feast:'#ff6531', gold:'#ffb83e',arc:'#98bfff'}
-const gem={盘:colors.water, 匜:'#ce84ff', 戈:colors.blade, 剑:'#ffdb52', 豆:'#ff70bd', 鼎:colors.feast}
+const glints={bronze:'#83deba',gold:'#ffcb67'}
 const TAU=Math.PI*2
 let seed=Date.now()>>>0
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -541,7 +541,7 @@ export function createFX(canvas,grid,bell) {
     }
     for(const [i,id] of hits.entries()){
       const p=point(id)
-      impact(p,gem[before.board[id]],strong,Math.min(i*9,64))
+      impact(p,glints[grid.dataset.finish],strong,Math.min(i*9,64))
     }
     rays.forEach(stream)
     for (const {origin:id,width} of bursts) {

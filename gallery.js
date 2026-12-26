@@ -1,20 +1,20 @@
 import {vessels} from './game.js'
 
 // Keep each turntable unloaded until the player asks to examine that object.
-export function installGallery(sheet,dialog,tap){
+export function installGallery(sheet,dialog,tap,vesselURL){
   sheet.addEventListener('click',event=>{
     const entry=event.target.closest('[data-object]')
     if(!entry) return
     tap()
     const list=entry.closest('.atlas'), title=sheet.querySelector('h2')
     const index=sheet.scrollTop, name=entry.dataset.object
-    const [pinyin,use,info,file]=vessels[name]
+    const [pinyin,use,info]=vessels[name]
     list.hidden=true
     title.textContent=name+' · '+pinyin
     const view=document.createElement('section')
     view.className='specimen'
     view.innerHTML=`<div class="turn">
-        <img src="/relic/${file}" alt="${name}">
+        <img src="${vesselURL(name)}" alt="${name}">
         <canvas width="320" height="320" aria-label="旋转查看${name}" role="slider"
           aria-valuemin="0" aria-valuemax="342" aria-valuenow="0" tabindex="0" hidden></canvas>
       </div>
@@ -46,7 +46,7 @@ export function installGallery(sheet,dialog,tap){
       render(0)
     }
     strip.onerror=()=>{label.textContent='暂时只能查看正面'}
-    strip.src='/spin/'+file
+    strip.src=vesselURL(name,true)
     prev.onclick=()=>render(angle-1)
     next.onclick=()=>render(angle+1)
     canvas.onkeydown=e=>{

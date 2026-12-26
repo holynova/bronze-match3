@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
-import { start, play, ring, chargeMax } from './game.js'
+import { start, play, ring, chargeMax, vessels } from './game.js'
 
 const safari=process.argv.includes('--webkit')
 const out=safari ? '.playtest/webkit':'.playtest'
@@ -91,6 +91,12 @@ try {
     await tap(a)
     await page.waitForFunction(()=>decoded===6)
     await tap(b)
+    if(name==='fire'){
+      await page.waitForSelector('#sparks:not([hidden])')
+      const settledSave=await read()
+      await page.tap('#finish [data-finish=gold]')
+      assert.deepEqual(await read(),{...settledSave,finish:'gold'})
+    }
     await capture(name,samples)
     roll()
     assert.deepEqual((await read()).game,play(game,a,b).state)
@@ -124,39 +130,47 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'})
   await settled()
   assert(await page.locator('#effects').isDisabled())
-  await page.tap('#atlas')
-  await page.tap('summary')
-  await page.locator('details .entry').last().scrollIntoViewIfNeeded()
-  await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
-  assert.equal(await page.locator('.atlas .entry').count(),11)
-  await photo('collection')
-  const objects=await page.locator('.atlas [data-object]').evaluateAll(els=>els.map(e=>e.dataset.object))
-  assert.equal(new Set(objects).size,11)
-  const slider=page.locator('.turn canvas')
-  for(const key of objects){
-    await page.locator('[data-object="'+key+'"]').tap()
-    await slider.waitFor({state:'visible'})
-    const front=await slider.evaluate(c=>c.toDataURL())
-    await page.locator('.rotate button').last().tap()
-    assert.equal(await slider.getAttribute('aria-valuenow'),'18')
-    assert(front!==await slider.evaluate(c=>c.toDataURL()),key+' did not rotate')
-    await slider.press('Home')
-    await slider.press('ArrowLeft')
-    assert.equal(await slider.getAttribute('aria-valuenow'),'342')
-    if(key==='鼎'){
-      const {x,y,width}=await slider.boundingBox()
-      await page.mouse.move(x+width/4,y+width/2)
-      await page.mouse.down()
-      await page.mouse.move(x+width*.75,y+width/2,{steps:6})
-      await page.mouse.up()
-      assert.equal(await slider.getAttribute('aria-valuenow'),'162')
-      await photo('turn')
+  const beforeStyle=await read()
+  for(const finish of ['gold','bronze']){
+    await page.tap('#finish [data-finish="'+finish+'"]')
+    assert.deepEqual(await read(),{...beforeStyle,finish})
+    await page.tap('#atlas')
+    await page.tap('summary')
+    await page.locator('details .entry').last().scrollIntoViewIfNeeded()
+    await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
+    assert.equal(await page.locator('.atlas .entry').count(),11)
+    await photo('collection-'+finish)
+    const objects=await page.locator('.atlas [data-object]').evaluateAll(els=>els.map(e=>e.dataset.object))
+    assert.equal(new Set(objects).size,11)
+    const slider=page.locator('.turn canvas')
+    for(const key of objects){
+      await page.locator('[data-object="'+key+'"]').tap()
+      await slider.waitFor({state:'visible'})
+      const file=(finish==='gold'?'gold/':'')+vessels[key][3]
+      assert.equal(await page.getAttribute('.turn img','src'),'/relic/'+file)
+      assert(await page.evaluate(src=>performance.getEntriesByType('resource').some(e=>e.name.endsWith(src)),'/spin/'+file))
+      const front=await slider.evaluate(c=>c.toDataURL())
+      await page.locator('.rotate button').last().tap()
+      assert.equal(await slider.getAttribute('aria-valuenow'),'18')
+      assert(front!==await slider.evaluate(c=>c.toDataURL()),key+' did not rotate')
+      await slider.press('Home')
+      await slider.press('ArrowLeft')
+      assert.equal(await slider.getAttribute('aria-valuenow'),'342')
+      if(key==='鼎'){
+        const {x,y,width}=await slider.boundingBox()
+        await page.mouse.move(x+width/4,y+width/2)
+        await page.mouse.down()
+        await page.mouse.move(x+width*.75,y+width/2,{steps:6})
+        await page.mouse.up()
+        assert.equal(await slider.getAttribute('aria-valuenow'),'162')
+        await photo('turn-'+finish)
+      }
+      await page.locator('.specimen .buttons button').tap()
+      assert(await page.locator('.atlas').isVisible())
     }
-    await page.locator('.specimen .buttons button').tap()
-    assert(await page.locator('.atlas').isVisible())
+    console.log(finish,'rotated',objects.join('、'))
+    await page.tap('#close')
   }
-  console.log('Rotated',objects.join('、'))
-  await page.tap('#close')
   await page.emulateMedia({reducedMotion:'no-preference'})
   const beforeDemo=await read()
   await page.goto(url+'/?demo=fx')
@@ -182,7 +196,7 @@ try {
   await page.waitForFunction(()=>[...document.querySelectorAll('.piece img')].every(img=>
     img.complete && img.naturalWidth && img.dataset.v===img.closest('.tile').dataset.type))
   console.log('Demonstration complete, skip and saved game OK')
-  for (const [width,height] of [[320,568],[568,320],[390,844],[412,915],[768,1024],[844,390],[667,375],[1024,768],[1000,800],[1280,800],[1366,768],[1536,960]]) {
+  for (const [width,height] of [[320,568],[375,667],[480,320],[568,320],[390,844],[412,915],[768,1024],[844,390],[667,375],[1024,768],[1000,800],[1280,800],[1366,768],[1536,960]]) {
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
     const issues=await page.evaluate(()=>{
@@ -191,14 +205,15 @@ try {
       if(document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth) problems.push('overflow')
       const overlap=(a,b)=>Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1 &&
         Math.min(a.right,b.right)>Math.max(a.left,b.left)+1
-      for(const s of ['h1','#help','#audio','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#message','footer','.release']){
+      for(const s of ['h1','#help','#audio','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#message','footer','.release','#finish']){
         const r=rect(s)
         if(r.width && (r.top< -1 || r.left< -1 || r.right>innerWidth+1 || r.bottom>innerHeight+1)) problems.push(s+' clipped')
       }
       for(const a of ['h1','#help','#audio','#effects']) for(const b of ['.ledger','#bell','.hud','.idol']){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }
-      for(const [a,b] of [['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1']]){
+      for(const [a,b] of [['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1'],
+        ['#finish','footer'],['#finish','.release'],['#finish','#grid'],['#finish','#help'],['#finish','.idol']]){
         if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
       }
       return problems

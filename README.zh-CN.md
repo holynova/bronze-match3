@@ -1,6 +1,6 @@
 # 路普循环 · 青铜三消
 
-[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.4.0
+[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.4.1
 
 古人净手时，用匜浇水，用盘承接流水。在七乘七的棋盘上，先消一组盘，下一手再消一组匜，就能冲刷整列。
 
@@ -8,7 +8,13 @@
 
 ![黄沙古殿中，消除一组盘后，青龙双眼亮起](assets/screenshot.png)
 
-[观看实机短片](assets/demo.mp4) · [手机画面](assets/mobile.png)
+[同一局的吉金画面](assets/gold.png) · [观看实机短片](assets/demo.mp4) · [手机画面](assets/mobile.png)
+
+## 青铜与吉金
+
+默认使用「青铜」，器身带有斑驳的铜绿，磨亮的边缘露出金属本色。切到「吉金」可以看到暖金色的器身和深色铸纹。开关在桌面右上角，手机上在左下角。随时切换，棋盘、得分和羁绊都会保留。编钟、强化、图鉴和分享图跟随选择。
+
+同一套材质中，靠轮廓找同名器物。盘有双耳和放射纹，匜的一端伸出长流，豆的浅盘下有高柄。
 
 ## 三尊守护神
 
@@ -47,18 +53,19 @@ pnpm dev
 
 ## 存档与素材
 
-进度和音效设置保存在当前浏览器，正式站与本地试玩各自存档。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 渲染成二维图，色彩和纹饰为游戏设计。神像、场景和边框由内置 OpenAI 图像生成工具制作。沿用原题字和 Sound 制作的六段音效，Web Audio 合成出招风声。文字使用系统字体。项目尚未指定开源许可证。
-
+进度、材质、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 11 张主图和 220 帧旋转图。纹饰按游戏画面简化。神像、场景和边框由内置 OpenAI 图像生成工具制作。沿用原题字和 Sound 制作的六段音效，Web Audio 合成出招风声。文字使用系统字体。项目尚未指定开源许可证。
 
 ## 重新渲染
 
 运行游戏只需仓库中的 WebP。重做器物需要 Blender 5、FFmpeg 和 cwebp。以下命令从仓库根目录执行。
 
 ```sh
-blender -b -t 6 --python-exit-code 1 -P tools/foundry.py
-blender -b -t 6 --python-exit-code 1 -P tools/foundry.py -- --spin
+for finish in bronze gold; do
+  blender -b -t 6 --python-exit-code 1 -P tools/foundry.py -- --finish "$finish"
+  blender -b -t 6 --python-exit-code 1 -P tools/foundry.py -- --finish "$finish" --spin
+done
 node tools/sprites.mjs
 node tools/elements.mjs
 ```
 
-建模脚本在 `../atelier/sanctum/` 写入 Blender 工程和透明 PNG。已有同名渲染帧会被跳过。修改模型后，可用 `--out` 指定新目录，再用 `node tools/sprites.mjs 新目录` 打包。没有原画时会保留仓库内的神像、边框和场景。`tools/elements.mjs` 用程序生成火焰、水花与沙尘图集。
+两个工程和透明 PNG 分别写入 `../atelier/patina/bronze/` 和 `../atelier/patina/gold/`。可选的 `--finish props` 用于单独渲染道具，无需 `--spin`。脚本会跳过已有 PNG。重渲染时请给每条 Blender 命令加上相同的 `--out 新目录`，再用 `node tools/sprites.mjs 新目录` 打包。没有原画时会保留仓库内的神像、边框和场景。`tools/elements.mjs` 用程序生成火焰、水花与沙尘图集。

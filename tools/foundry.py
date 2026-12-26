@@ -1,5 +1,5 @@
 """Bronze Match 3 foundry. Blender 5, no add-ons or external textures.
-blender -b -t 6 -P tools/foundry.py -- [--only pan,ding] [--spin] [--out DIR]
+blender -b -t 6 -P tools/foundry.py -- [--finish bronze|gold|props] [--only pan,ding] [--spin] [--out DIR]
 """
 import argparse, math, pathlib, sys
 from math import cos, sin, tau, pi, radians
@@ -7,12 +7,16 @@ import bpy
 from mathutils import Vector, Matrix
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--out', default='../atelier/sanctum')
+parser.add_argument('--out', default='../atelier/patina')
+parser.add_argument('--finish', choices=['bronze','gold','props'], default='bronze')
 parser.add_argument('--only')
 parser.add_argument('--spin', action='store_true')
 parser.add_argument('--metal', action='store_true')
 args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
-out = pathlib.Path(args.out).resolve()
+out = pathlib.Path(args.out).resolve() / args.finish
+is_prop = args.finish == 'props'
+if is_prop and args.spin:
+    parser.error('Only the eleven bronzes have a turntable')
 (out / 'render').mkdir(exist_ok=True, parents=True)
 (out / 'spin').mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -29,7 +33,9 @@ scene.render.image_settings.compression = 15
 scene.render.resolution_percentage = 100
 scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Very High Contrast'
-scene.view_settings.exposure = .25
+scene.view_settings.exposure = {'props':.25, 'bronze':.09, 'gold':-.34}[args.finish]
+if not is_prop:
+    scene.view_settings.look = 'AgX - High Contrast'
 scene.world = bpy.data.worlds.new('Softbox')
 scene.world.color = (.39,.45,.55)
 if args.metal:
@@ -43,6 +49,14 @@ def aim(obj, at):
     obj.rotation_euler = (Vector(at)-obj.location).to_track_quat('-Z','Y').to_euler()
 def light(name, loc, size, power, tint):
     data = bpy.data.lights.new(name, 'AREA')
+    if not is_prop:
+        tint = tuple(.28+.72*x for x in tint)
+        power *= .84 if name in ('Silk','Pearl') else 1.06
+    if args.finish=='gold':
+        if name=='Pearl':
+            power *= .56
+        if name=='Amber rim':
+            power *= .71
     data.energy, data.color, data.size = power, tint, size
     o = bpy.data.objects.new(name,data)
     scene.collection.objects.link(o)
@@ -85,21 +99,84 @@ def alloy(name,color,metal=.68,rough=.28):
     link(pit.outputs[0],p.inputs['Normal'])
     return m
 
-gold = alloy('Fire gilding',(.97,.50,.095),.84,.22)
-edge = alloy('Light gold',(1,.76,.33),.86,.19)
-bronze = alloy('Patinated alloy',(.33,.125,.036),.77,.33)
-dark = alloy('Verdigris',(.012,.095,.10),.66,.39)
-blue = alloy('Lapis',(.004,.32,.96),.36)
-azure = alloy('Cyan glaze',(.003,.79,1),.35,.18)
-jade = alloy('Kingfisher',(.002,.69,.23),.42)
-mint = alloy('Jade',(.10,1,.46),.32,.17)
-ruby = alloy('Vermilion',(.94,.042,.009),.47)
-flame = alloy('Carnelian',(1,.17,.009),.38)
-pink = alloy('Rose',(.92,.014,.235),.39)
-plum = alloy('Amethyst',(.43,.037,.87),.42)
-silk = alloy('Red cord',(.76,.011,.005),.13,.44)
-ivory = alloy('Ivory',(.85,.58,.22),.19)
-steel = alloy('Nickel bronze',(.75,.86,.85),.85,.21)
+def cast(name,stops,metal,rough):
+    # Coordinates stay attached to the casting as the camera turns. Broad
+    # corrosion mottles the alloy. Fine pits also interrupt specular reflections.
+    mat=bpy.data.materials.new(name)
+    mat.use_nodes=True
+    mat.diffuse_color=(*stops[1],1)
+    nodes=mat.node_tree.nodes
+    link=mat.node_tree.links.new
+    surface=nodes.get('Principled BSDF')
+    surface.inputs['Metallic'].default_value=metal
+    position=nodes.new('ShaderNodeTexCoord')
+    position.location=(-1090,30)
+    def noise(scale,detail,y):
+        node=nodes.new('ShaderNodeTexNoise')
+        node.location=(-850,y)
+        node.inputs['Scale'].default_value=scale
+        node.inputs['Detail'].default_value=detail
+        node.inputs['Roughness'].default_value=.68
+        link(position.outputs['Object'],node.inputs['Vector'])
+        return node.outputs['Fac']
+    bloom=noise(4.5,7,330)
+    grit=noise(61,3,-130)
+    mix=nodes.new('ShaderNodeMixRGB')
+    mix.location=(-590,260)
+    mix.inputs[0].default_value=.28
+    link(bloom,mix.inputs[1])
+    link(grit,mix.inputs[2])
+    ramp=nodes.new('ShaderNodeValToRGB')
+    ramp.location=(-370,300)
+    palette=ramp.color_ramp
+    palette.elements.remove(palette.elements[1])
+    for i,(x,rgb) in enumerate(zip((.345,.443,.547,.66),stops)):
+        item=palette.elements.new(x) if i else palette.elements[0]
+        item.position=x
+        item.color=(*rgb,1)
+    link(mix.outputs[0],ramp.inputs[0])
+    link(ramp.outputs[0],surface.inputs['Base Color'])
+    variation=nodes.new('ShaderNodeMapRange')
+    variation.location=(-360,-30)
+    variation.inputs['From Min'].default_value=.285
+    variation.inputs['From Max'].default_value=.695
+    variation.inputs['To Min'].default_value=rough-.09
+    variation.inputs['To Max'].default_value=rough+.115
+    link(mix.outputs[0],variation.inputs[0])
+    link(variation.outputs[0],surface.inputs['Roughness'])
+    pit=nodes.new('ShaderNodeBump')
+    pit.location=(-350,-320)
+    pit.inputs['Strength'].default_value=.28 if metal<.75 else .17
+    pit.inputs['Distance'].default_value=.005
+    link(grit,pit.inputs['Height'])
+    link(pit.outputs[0],surface.inputs['Normal'])
+    return mat
+
+if is_prop:
+    gold = alloy('Fire gilding',(.97,.50,.095),.84,.22)
+    edge = alloy('Light gold',(1,.76,.33),.86,.19)
+    bronze = alloy('Patinated alloy',(.33,.125,.036),.77,.33)
+    dark = alloy('Verdigris',(.012,.095,.10),.66,.39)
+    jade = alloy('Kingfisher',(.002,.69,.23),.42)
+    ruby = alloy('Vermilion',(.94,.042,.009),.47)
+    flame = alloy('Carnelian',(1,.17,.009),.38)
+    silk = alloy('Red cord',(.76,.011,.005),.13,.44)
+    ivory = alloy('Ivory',(.85,.58,.22),.19)
+else:
+    if args.finish=='bronze':
+        body=cast('Malachite bloom',[(.018,.054,.039),(.022,.146,.108),(.096,.356,.236),(.37,.55,.325)],.49,.46)
+        bright=cast('Pale carbonate',[(.034,.098,.067),(.068,.229,.146),(.206,.458,.31),(.54,.63,.388)],.53,.395)
+        dark=cast('Oxide in relief',[(.022,.029,.019),(.014,.072,.052),(.035,.16,.119),(.18,.29,.151)],.62,.49)
+        gold=cast('Rubbed moulding',[(.079,.056,.019),(.126,.21,.115),(.345,.408,.197),(.678,.489,.17)],.77,.336)
+        edge=cast('Exposed alloy',[(.104,.132,.069),(.245,.309,.135),(.545,.49,.228),(.8,.65,.31)],.84,.29)
+    else:
+        body=cast('Polished ritual bronze',[(.191,.072,.009),(.477,.208,.022),(.782,.455,.086),(.91,.675,.24)],.86,.355)
+        bright=cast('Burnished field',[(.307,.141,.013),(.606,.347,.057),(.859,.562,.14),(.989,.742,.31)],.9,.36)
+        dark=cast('Cast shadow',[(.058,.018,.003),(.18,.063,.008),(.365,.136,.015),(.61,.295,.068)],.84,.395)
+        gold=cast('Honey gold',[(.35,.169,.017),(.628,.338,.056),(.892,.569,.112),(.993,.763,.31)],.91,.264)
+        edge=cast('Polished ridge',[(.479,.235,.036),(.79,.433,.077),(.98,.669,.235),(1,.825,.435)],.91,.229)
+    bronze=body
+
 def obj(data,mat):
     o = bpy.data.objects.new(data.name,data)
     col.objects.link(o)
@@ -176,27 +253,34 @@ def basin(mat,rad,base,z,depth):
     ring(base,z,.033)
     ring(rad*.98,z+depth*.76,.018)
 def pan():
-    basin(blue,.89,.62,-.31,.52)
+    basin(body,.89,.62,-.31,.52)
     shaft(0,0,-.4,.67,.56,.1,bronze)
     ring(.65,-.388,.035)
     ring(.85,.01,.031)
     border(.83,-.084,.115,16,edge)
-    shaft(0,0,.082,.785,.793,.026,azure)
-    for r in [.22,.28,.65,.71]: ring(r,.115,.012,azure if r<.7 else edge)
+    shaft(0,0,.082,.785,.793,.026,bright)
+    for r in [.19,.27,.6,.68]: ring(r,.115,.016,dark if r<.65 else edge)
+    # Raised sun and short alternating rays in the floor of the shallow pan.
+    jewel(0,0,.11,.154,.04,.154,gold)
+    for j in range(12):
+        a=j*tau/12
+        wire([(.31*cos(a),.31*sin(a),.114),(.5*cos(a+.14),.5*sin(a+.14),.114),
+              (.54*cos(a+.32),.54*sin(a+.32),.114)],.016,body)
     for s in (-1,1):
         oval(.928*s,0,.03,.179,.171,.061)
         jewel(.85*s,0,.086,.107,.129,.12,gold)
-        jewel(.86*s,-.105,.115,.064,.079,.036,azure)
+        jewel(.86*s,-.105,.115,.064,.079,.036,bright)
 def dou():
-    lathe([(.001,-.75),(.47,-.75),(.44,-.67),(.205,-.56),(.135,-.41),(.136,.11),(.34,.17),(.001,.18)],pink)
+    lathe([(.001,-.75),(.47,-.75),(.44,-.67),(.205,-.56),(.135,-.41),(.136,.11),(.34,.17),(.001,.18)],bright)
     for r,z in [(.46,-.732),(.39,-.64),(.16,-.44),(.17,-.18),(.16,.015)]:ring(r,z,.032)
     jewel(0,0,-.26,.18,.12,.18,gold)
-    basin(pink,.865,.35,.11,.405)
+    basin(bright,.865,.35,.11,.405)
     ring(.74,.284,.034)
     for j in range(16):
         a=j*tau/16
         jewel(.79*cos(a),.79*sin(a),.36,.052,.067,.055,edge)
     ring(.46,.233,.014)
+    border(.401,-.672,.077,12,dark)
 def gui():
     lathe([(.002,-.63),(.595,-.63),(.57,-.45),(.78,-.31),(.85,-.14),(.8,.13),(.68,.29),(.76,.46),(.66,.46),(.57,.11),(.55,-.19),(.002,-.22)],dark)
     for z,r in [(-.64,.59),(-.45,.57),(-.26,.798),(.075,.823),(.196,.76),(.46,.76)]:ring(r,z,.039)
@@ -204,17 +288,17 @@ def gui():
     for s in (-1,1):
         oval(.908*s,0,-.01,.23,.29,.086,gold)
         jewel(.803*s,0,.234,.16,.136,.148,bronze)
-        jewel(.856*s,-.116,.254,.067,.06,.051,mint)
+        jewel(.856*s,-.116,.254,.067,.06,.051,edge)
 def yi():
     def lip(r,z,a):
         tip=max(0,-cos(a))**5
         return (.69*r*cos(a)-.48*r*tip,.51*r*sin(a),z+tip*.27*r**3)
-    lathe([(.001,-.42),(.63,-.416),(.86,-.24),(1,.24),(1.01,.33),(.93,.33),(.69,-.225),(.001,-.235)],plum,warp=lip)
+    lathe([(.001,-.42),(.63,-.416),(.86,-.24),(1,.24),(1.01,.33),(.93,.33),(.69,-.225),(.001,-.235)],dark,warp=lip)
     for r,z,t in [(1,.331,.043),(.98,.165,.023),(.91,-.065,.033),(.72,-.335,.037)]:
         wire([lip(r,z,k*tau/96) for k in range(96)],t,edge if z>.3 else gold,True)
     wire([(.56,0,.18),(.82,0,.43),(1.028,0,.39),(1.06,0,.036),(.83,0,-.182),(.57,0,-.16)],.071,gold,round=True)
     jewel(.82,0,.46,.144,.129,.11,gold)
-    jewel(.84,-.1,.475,.048,.05,.027,mint)
+    jewel(.84,-.1,.475,.048,.05,.027,edge)
     for x in (-.37,.37):
         for y in (-.21,.21):
             shaft(x,y,-.67,.059,.098,.355,bronze)
@@ -223,15 +307,15 @@ def yi():
         a=i*.37
         jewel(*lip(.969,.049,a-pi/2),.044,.066,.047,gold)
 def ding():
-    box(0,0,-.155,1.44,1.01,.59,ruby,.15)
-    box(0,0,.152,1.53,1.09,.283,ruby,.064)
+    box(0,0,-.155,1.44,1.01,.59,body,.15)
+    box(0,0,.152,1.53,1.09,.283,body,.064)
     for z,w,d,h,m in [(.31,1.61,1.16,.105,gold),(.341,1.38,.934,.056,bronze),(.37,1.22,.8,.015,dark),(.021,1.51,1.107,.052,gold),(-.34,1.38,.97,.067,gold)]:
         box(0,0,z,w,d,h,m,.026)
     for x in [-.536,.536]:
         wire([(x,-.252,.33),(x,-.252,.696),(x,.252,.696),(x,.252,.33)],.077,gold)
         box(x,0,.70,.16,.59,.16,gold,.045)
         for y in (-.34,.34):
-            shaft(x,y,-.838,.101,.121,.52,ruby)
+            shaft(x,y,-.838,.101,.121,.52,body)
             shaft(x,y,-.845,.113,.118,.095,gold)
             shaft(x,y,-.553,.121,.118,.056,gold)
     for x in [-.556,-.27,0,.27,.556]:spiral(x,-.553,.152,.20,.141,.018)
@@ -239,37 +323,37 @@ def ding():
         for j in [-.31,0,.31]:
             jewel(s*.766,j,.157,.026,.058,.06,edge)
         oval(.292*s,-.507,-.128,.153,.108,.039)
-        jewel(.292*s,-.522,-.112,.096,.079,.041,flame)
+        jewel(.292*s,-.522,-.112,.096,.079,.041,dark)
     box(0,-.529,-.135,.083,.093,.295,gold)
     for x in (-.642,.642):box(x,-.478,-.128,.077,.094,.298,gold)
 def ge():
-    shaft(.424,0,-.988,.083,.109,1.795,jade)
+    shaft(.424,0,-.988,.083,.109,1.795,body)
     for z in [-1,-.79,.11,.24,.57,.746]:
         shaft(.424,0,z,.13,.13,.083,gold)
     head=[(-1.08,.025),(-.85,.282),(-.54,.46),(-.23,.542),(.75,.542),(.78,.186),(.27,.186),(.205,-.296),(-.018,-.382),(-.04,.05),(-.49,.114),(-.87,.075)]
-    poly(head,.16,gold,bevel=.038)
-    poly([(-.9,.101),(-.54,.334),(-.2,.435),(.675,.435),(.675,.282),(.149,.282),(.088,-.211),(.047,-.236),(.016,.178),(-.397,.212)],.029,jade,-.084,.009)
+    poly(head,.16,bright,bevel=.038)
+    poly([(-.9,.101),(-.54,.334),(-.2,.435),(.675,.435),(.675,.282),(.149,.282),(.088,-.211),(.047,-.236),(.016,.178),(-.397,.212)],.029,dark,-.084,.009)
     for x in (-.128,.086,.36,.56):jewel(x,-.104,.351,.034,.039,.027,edge)
-    wire([(-1.02,-.064,.06),(-.57,-.089,.17),(-.121,-.087,.132)],.017,mint,round=True)
+    wire([(-1.02,-.064,.06),(-.57,-.089,.17),(-.121,-.087,.132)],.017,edge,round=True)
     box(.42,-.113,.33,.134,.049,.44,gold)
-    jewel(.42,-.146,.33,.08,.116,.048,jade)
+    jewel(.42,-.146,.33,.08,.116,.048,body)
     shaft(.424,0,.82,.112,.087,.082,edge)
 def jian():
     # Broad, folded bronze blade with a raised median ridge.
     shape=[(-.158,-.41),(-.122,.64),(0,1.17),(.122,.64),(.158,-.41)]
-    poly(shape,.075,edge,bevel=.024)
-    poly([(-.117,-.4),(0,1.105),(.073,.674),(.115,-.4)],.027,gold,-.045)
-    wire([(0,-.084,-.395),(0,-.084,1.064)],.021,ivory)
+    poly([(x*1.15,z) for x,z in shape],.075,edge,bevel=.024)
+    poly([(-.117,-.4),(0,1.105),(.073,.674),(.115,-.4)],.027,body,-.045)
+    wire([(0,-.084,-.395),(0,-.084,1.064)],.021,edge)
     shaft(0,0,-1.06,.087,.085,.65,bronze)
     for k in range(5):
-        ring(.093,-.96+.096*k,.029,gold if k%2==0 else ruby)
+        ring(.093,-.96+.096*k,.029,gold if k%2==0 else body)
     shaft(0,0,-1.083,.14,.148,.087,gold)
     poly([(-.32,-.48),(-.327,-.337),(-.123,-.364),(0,-.26),(.123,-.364),(.327,-.337),(.32,-.48),(0,-.56)],.21,gold,bevel=.041)
     jewel(0,-.12,-.416,.12,.119,.051,bronze)
-    jewel(0,-.151,-.416,.091,.087,.047,ruby)
+    jewel(0,-.151,-.416,.091,.087,.047,body)
     for i in range(10):
         d=(i-5)*.013
-        wire([(0,0,-1.04),(.198+d,0,-1.12),(.42+d,0,-.947),(.748+d,0,-.827+d*1.8)],.022,silk,round=True)
+        wire([(0,0,-1.04),(.198+d,0,-1.12),(.42+d,0,-.947),(.748+d,0,-.827+d*1.8)],.022,dark,round=True)
     jewel(.234,0,-1.09,.07,.075,.078,gold)
     for o in col.objects:o.matrix_world=Matrix.Rotation(.737,4,'Y') @ o.matrix_world
 def fu():
@@ -303,7 +387,7 @@ def zun():
         jewel(.593*s,.01,-.111,.148,.49,.324,bronze)
         poly([(.31*s,.661),(.608*s,1.023),(.63*s,.457)],.23,gold)
         oval(.267*s,-.387,.48,.193,.206,.059)
-        jewel(.267*s,-.402,.48,.146,.155,.084,jade)
+        jewel(.267*s,-.402,.48,.146,.155,.084,body)
         jewel(.267*s,-.465,.48,.077,.098,.049,dark)
         shaft(.29*s,0,-.873,.144,.12,.38,bronze)
         jewel(.29*s,-.116,-.838,.21,.106,.217,gold)
@@ -324,7 +408,7 @@ def bell():
     for s in [-1,1]:
         box(0,s*.498,-.022,.103,.078,.944,gold)
         jewel(0,s*.508,-.302,.16,.145,.076,gold)
-        jewel(0,s*.559,-.302,.105,.104,.066,flame)
+        jewel(0,s*.559,-.302,.105,.104,.066,dark)
     ring(.146,.792,.045)
     ring(.132,.907,.024,edge)
 
@@ -402,7 +486,7 @@ def trophy():
 
 # Assemblies are kept separate for later modelling or lighting work.
 models = ['pan','yi','ge','jian','dou','ding','gui','fu','jue','zun','bell']
-if not args.spin: models.extend(['brazier','forge','lantern','book','medallion','star','shuffle','trophy'])
+if is_prop: models = ['brazier','forge','lantern','book','medallion','star','shuffle','trophy']
 def shoot(name,i):
     global col
     col = bpy.data.collections.new(name)
@@ -429,7 +513,7 @@ def shoot(name,i):
         if not pathlib.Path(scene.render.filepath).exists():
             bpy.ops.render.render(write_still=True)
     # Archive the objects together, without affecting the other studio portraits.
-    for o in col.objects:o.location+=Vector(((i%4-1.5)*3.4,0,(2-i//4)*3))-center
+    for o in col.objects:o.location+=Vector(((i%4-1.5)*3.4,0,(1-i//4)*3))-center
     col.hide_render=True
 for i,name in enumerate(models):
     if not args.only or name in args.only.split(','): shoot(name,i)
@@ -437,5 +521,5 @@ if not args.spin and not args.only:
     for c in scene.collection.children:c.hide_render=False
     cam.location=(1,-18,4)
     aim(cam,(0,0,0))
-    cam.data.ortho_scale=17
+    cam.data.ortho_scale=14
     bpy.ops.wm.save_as_mainfile(filepath=str(out / 'Bronze.blend'),compress=True)

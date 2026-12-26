@@ -45,6 +45,19 @@ try {
       assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight && document.documentElement.scrollWidth<=innerWidth))
       return s
     }
+    const checkFinish = async name=>{
+      await page.waitForFunction(finish=>{
+        const images=document.querySelectorAll('.piece img,#bell img')
+        return images.length===50 && [...images].every(img=>img.complete && img.naturalWidth &&
+          img.currentSrc.includes('/gold/')===(finish==='gold'))
+      },name)
+      assert.equal(await page.getAttribute('#grid','data-finish'),name)
+      assert.equal(await page.locator('#finish [aria-pressed=true]').getAttribute('data-finish'),name)
+    }
+    const chooseFinish = async name=>{
+      await press('#finish button[data-finish="'+name+'"]')
+      await checkFinish(name)
+    }
     const swap = async(src,dst,drag=false)=>{
       if(drag && !touch) {
         const from=await page.locator(cell(src)).boundingBox()
@@ -73,11 +86,19 @@ try {
     let s=await verify()
     assert.equal(s.target,firstTarget)
     assert.equal(await page.locator('#charge i').count(),chargeMax)
+    await checkFinish('bronze')
     await picture('game')
+    await press(cell(0))
+    await chooseFinish('gold')
+    assert.equal(await page.locator('.tile.selected').getAttribute('data-cell'),'0')
+    assert.deepEqual(await verify(),s)
+    await press(cell(0))
+    await picture('gold')
     await press('#audio')
     await press('#help')
     await press('#resume')
     await press('#atlas')
+    assert.equal(await page.locator('.atlas img[src^="/relic/gold/"]').count(),11)
     await picture('atlas-v2')
     await press('#close')
     await press('#bell')
@@ -87,15 +108,20 @@ try {
     assert.deepEqual(await swap(bad,bad+1),s)
     s=await suggested('[data-group="水器"]')
     assert(s.last.水器 && !s.charge)
+    await chooseFinish('bronze')
+    assert.deepEqual(await verify(),s)
     await picture('water')
     s=await suggested('[data-group="水器"]')
     assert(s.charge>0)
+    await chooseFinish('gold')
+    assert.deepEqual(await verify(),s)
     const points = [s.score]
     let upgraded=false, rang=false, exhausted=false
     for(let i=0;i<65;i++){
       if (await page.locator('dialog').isVisible()){
         assert(!upgraded && s.stars>=1)
         assert.match(await read('[data-up="水器"] small'),/20 → \+30/)
+        assert.equal(await page.locator('.duo img[src^="/relic/gold/"]').count(),6)
         await picture('reward')
         await press('[data-up="水器"]')
         s=await verify()
@@ -141,6 +167,7 @@ try {
     }
     assert(upgraded && rang && exhausted && s.stars>=1)
     await page.reload()
+    await checkFinish('gold')
     assert.deepEqual(await verify(),s)
     await press('#shuffle')
     const newBoard=await verify()
@@ -164,6 +191,7 @@ try {
     const legacy={...fresh,score:1200,target:1500,levels:{水器:9,兵器:0,食器:0},stars:8}
     await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game})),legacy)
     await page.reload()
+    await checkFinish('bronze')
     assert.deepEqual(await verify(),{...legacy,target:firstTarget})
     await press('#forge')
     assert(await page.locator('[data-up="水器"]').isDisabled())

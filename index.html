@@ -57,7 +57,7 @@
         </div>
       </div>
       <button id="bell">
-        <img alt="" src="/relic/bell.webp">
+        <img alt="" data-v="钟" decoding="sync">
         <span><strong id="bellTitle"></strong><small id="bellHint"></small><span id="charge"></span></span>
       </button>
     </section>
@@ -75,12 +75,18 @@
       <button id="atlas"><img alt="" src="/relic/book.webp">图鉴</button>
     </footer>
   </main>
-  <aside class="release" aria-label="游戏信息">
-    <a href="https://github.com/holynova/bronze-match3" rel="noopener noreferrer" target="_blank" data-umami-event="repo_open">GitHub</a>
-    <button id="theater" data-umami-event="demo_play">演示</button>
-    <button id="share">分享</button>
-    <span>v0.4.0</span>
-  </aside>
+  <div class="extras">
+    <div id="finish" role="group" aria-label="棋子材质">
+      <button data-finish="bronze" aria-pressed="true" title="青铜绿">青铜</button>
+      <button data-finish="gold" aria-pressed="false" title="吉金色">吉金</button>
+    </div>
+    <aside class="release" aria-label="游戏信息">
+      <a href="https://github.com/holynova/bronze-match3" rel="noopener noreferrer" target="_blank" data-umami-event="repo_open">GitHub</a>
+      <button id="theater" data-umami-event="demo_play">演示</button>
+      <button id="share">分享</button>
+      <span>v0.4.1</span>
+    </aside>
+  </div>
   <noscript>请启用 JavaScript 后重新载入游戏。</noscript>
   <dialog aria-labelledby="title">
     <button class="round" id="close" aria-label="关闭"><svg><use href="#i-close"/></svg></button>

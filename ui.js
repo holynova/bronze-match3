@@ -11,7 +11,8 @@ const grid = $('grid'), dialog = document.querySelector('dialog')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const pause = ms => new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : ms))
 const icon = key => `<svg aria-hidden="true"><use href="#i-${key}"/></svg>`
-const art = key => `<img ${['簋','簠','爵','尊'].includes(key)?'loading="lazy" ':''}alt="" draggable="false" data-v="${key}" src="/relic/${vessels[key]?.[3] ?? key+'.webp'}">`
+const vesselURL=(key,spin=false)=>`/${spin?'spin':'relic'}/${finish==='gold'?'gold/':''}${vessels[key][3]}`
+const art = key => `<img ${['簋','簠','爵','尊'].includes(key)?'loading="lazy" ':''}alt="" draggable="false" data-v="${key}" src="${vessels[key]?vesselURL(key):'/relic/'+key+'.webp'}">`
 const tiles = Array.from({length:N*N}, (_,i) => {
   const tile = document.createElement('button')
   tile.className = 'tile'
@@ -25,7 +26,7 @@ let busy=false, selected, drag, timer
 const showBusy = value => { busy = value; grid.setAttribute('aria-busy',String(value)) }
 const fx = createFX($('sparks'),grid,$('bell').querySelector('img'))
 const sfx = createSound()
-let sound=true, effects=true
+let sound=true, effects=true, finish='bronze'
 const animated = () => effects && !reduced.matches
 const wind = createWind($('wind'))
 const gods = {水器:'青龙',兵器:'白虎',食器:'朱雀'}
@@ -113,12 +114,34 @@ try {
   }
   sound = saved?.sound !== false
   effects = saved?.effects !== false
+  if(saved?.finish==='gold') finish='gold'
 } catch { /* Ignore broken or unavailable storage. */ }
 state ??= start()
 function save(game=state) {
   try {
-    localStorage.setItem(saveKey,JSON.stringify({game,sound,effects}))
+    localStorage.setItem(saveKey,JSON.stringify({game,sound,effects,finish}))
   } catch { canSave = false }
+}
+
+// Use the visible tile identities, including during an unfinished cascade.
+// Changing the finish must not replay a hand, change the selection or deal a board.
+function applyFinish(){
+  grid.dataset.finish=finish
+  for(const button of $('finish').children){
+    button.setAttribute('aria-pressed',String(button.dataset.finish===finish))
+  }
+  $('bell').querySelector('img').src=vesselURL('钟')
+  for(const tile of tiles){
+    if(tile.dataset.type) tile.querySelector('img').src=vesselURL(tile.dataset.type)
+  }
+}
+$('finish').onclick=event=>{
+  const next=event.target.closest('button')?.dataset.finish
+  if(!next || next===finish) return
+  finish=next
+  applyFinish()
+  save()
+  sfx.cue('tap')
 }
 
 const fmt = n=>n.toLocaleString('en-US')
@@ -145,7 +168,7 @@ function paint(s) {
     const node=piece(i), img=node.firstElementChild
     node.className = 'piece '+families[f].color
     img.dataset.v=key
-    img.src='/relic/'+vessels[key][3]
+    img.src=vesselURL(key)
     node.lastElementChild.textContent=key
     tile.setAttribute('aria-label',`${Math.floor(i/N)+1}行${i%N+1}列 ${f} ${key}`)
   })
@@ -471,8 +494,8 @@ $('effects').onclick=()=>{
 }
 $('forge').onclick=()=>forge()
 $('theater').onclick=()=>{if(!busy) demo()}
-installGallery($('sheet'),dialog,()=>sfx.cue('tap'))
-$('share').onclick=()=>{if (!busy) shareCard(show)}
+installGallery($('sheet'),dialog,()=>sfx.cue('tap'),vesselURL)
+$('share').onclick=()=>{if (!busy) shareCard(show,vesselURL)}
 $('atlas').onclick=()=>{
   const entry=key=>{
     const [pinyin,use,info]=vessels[key]
@@ -488,6 +511,7 @@ $('help').onclick=()=>show('怎么玩',`
   <p><b>无限冲分</b>　拖动或点选相邻两格，横竖凑齐三个同名器物。每枚 10 分，四连清线，五连清同名，交叉炸开一圈。掉落连消从 2 倍逐级升至 5 倍。</p>
   <p><b>守护神</b>　青龙守水器，白虎守兵器，朱雀守食器。第一手点亮神像，连续两手主动消同类，第二手起每手触发技能。盘接盘纵消 5 格，盘接匜则合璧，冲掉整列并多得 ${pairBonus} 分。兵器横扫，食器十字爆破。掉落和无效交换不打断羁绊。</p>
   <p><b>鸣钟</b>　触发羁绊的每一手蓄一格，满 ${chargeMax} 格可敲钟。随后 ${bellHands} 手自动触发技能，首轮消除得分翻倍。换类可叠加钟记住的基础技能。</p>
+  <p><b>棋子材质</b>　点「青铜」或「吉金」切换器物外观。图鉴也会换色，进度保留。</p>
   <p><b>强化</b>　每达标一次得一颗铜星。升级只增加羁绊得分，消除范围看搭配。点神像找消法，换盘保留进度。</p>
   <button id="showDemo" data-umami-event="demo_play" class="watch">${icon('effects')} 播放特效演示</button>
   <p>最高分 <b>${fmt(state.best)}</b>　${canSave?'自动保存在本浏览器':'暂时无法存档'}</p>
@@ -562,6 +586,7 @@ async function demo() {
 }
 
 showBusy(false)
+applyFinish()
 settings()
 paint(state)
 hud(state)
