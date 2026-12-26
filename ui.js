@@ -1,4 +1,6 @@
 import {shareCard} from './share-card.js'
+import {createWind} from './elements.js'
+import {installGallery} from './gallery.js'
 import {createFX} from './fx.js'
 import {createSound} from './sound.js'
 import {N, vessels, families, familyNames, family, adjacent, start, hint, play,
@@ -14,7 +16,7 @@ const tiles = Array.from({length:N*N}, (_,i) => {
   const tile = document.createElement('button')
   tile.className = 'tile'
   tile.dataset.cell = i
-  tile.innerHTML = '<div class="piece"></div>'
+  tile.innerHTML = '<div class="piece"><img alt="" draggable="false" decoding="sync"><span></span></div>'
   grid.append(tile)
   return tile
 })
@@ -25,12 +27,8 @@ const fx = createFX($('sparks'),grid,$('bell').querySelector('img'))
 const sfx = createSound()
 let sound=true, effects=true
 const animated = () => effects && !reduced.matches
-for (let i=0; i<26; i++) {
-  const ember=document.createElement('i')
-  Object.assign(ember.style,{left:(i*67%101)+'%',bottom:(i*27%87)+'%',
-    animationDelay:-i*1.61+'s',animationDuration:6+i%7+'s'})
-  $('motes').append(ember)
-}
+const wind = createWind($('wind'))
+const gods = {水器:'青龙',兵器:'白虎',食器:'朱雀'}
 
 function unselect() {
   selected = null
@@ -131,7 +129,8 @@ const chips = familyNames.map(f=>{
   const button = document.createElement('button')
   button.className = 'bond '+families[f].color
   button.dataset.group = f
-  button.innerHTML = `${icon(families[f].color)}<strong>${f}</strong><span>${[...families[f].keys].join(' · ')}</span>`
+  button.innerHTML = `<span class="idol">${art(families[f].color)}<i></i><i></i></span>
+    <span class="plate"><strong>${gods[f]}</strong><span>${f}</span><small></small></span>`
   button.onclick = ()=>suggest(f)
   $('families').append(button)
   return button
@@ -142,8 +141,12 @@ function paint(s) {
     if (tile.dataset.type === key) return
     const f = family(key)
     tile.dataset.type = key
-    piece(i).className = 'piece '+families[f].color
-    piece(i).innerHTML = art(key)+'<span>'+key+'</span>'
+    // Keep the current bitmap in place until its replacement is ready to paint.
+    const node=piece(i), img=node.firstElementChild
+    node.className = 'piece '+families[f].color
+    img.dataset.v=key
+    img.src='/relic/'+vessels[key][3]
+    node.lastElementChild.textContent=key
     tile.setAttribute('aria-label',`${Math.floor(i/N)+1}行${i%N+1}列 ${f} ${key}`)
   })
 }
@@ -168,7 +171,10 @@ function hud(s) {
     const f = familyNames[i]
     const lit = !!(s.fever || s.last[f])
     chip.classList.toggle('lit',lit)
-    chip.title = (lit?'下一手触发':'连续两手触发')+titleFor(f)+'，点此找'+f
+    const casting=s.fever && s.echo===f
+    chip.classList.toggle('echo',!!casting)
+    chip.querySelector('small').textContent=casting?'回响':lit?'再消':families[f].keys
+    chip.title = gods[f]+' · '+pairNames(f)+'，'+(lit?'下一手触发':'连续两手触发')+titleFor(f)+'，点此找'+f
     chip.setAttribute('aria-label',f+' '+pairNames(f)+' '+chip.title)
   })
 }
@@ -177,7 +183,7 @@ function cue() {
   if (state.fever) return `<b>${state.echo}回响</b>消${familyNames.filter(f=>f!==state.echo).join('或')}，两种技能一起释放`
   if (state.charge===chargeMax) return `<b>点钟留住${currentFamily(state)}</b>${bellHands} 手首消双倍，换类叠加技能`
   const active = Object.keys(state.last)
-  if (!active.length) return '三个同名器物连成线。点「水器」试试连续消两次'
+  if (!active.length) return '三个同名器物连成线，点上方神像找搭配'
   if (active.length>1) return active.join('、')+'都已点亮，再消其中一类触发羁绊'
   const f=active[0], key=state.last[f][0]
   const other=[...families[f].keys].find(k=>k!==key)
@@ -199,10 +205,37 @@ function announce(text,cls='',score='') {
     gain.textContent='+'+fmt(score)
     node.append(gain)
   }
+  return node
+}
+// Each cast winds up in the first 100 ms, before the hit lands on the board.
+const gesture={
+  水器:['translate(-5%,-2%) rotate(-7deg) scale(1.06)','translate(4%,3%) rotate(6deg) scale(1.1)'],
+  兵器:['translateY(4%) scale(.94)','translateY(8%) scale(1.17)'],
+  食器:['translateY(5%) scale(.96)','translateY(-4%) scale(1.09)']
+}
+function moveIdol(chip,casting){
+  const bust=chip.querySelector('.idol')
+  bust.getAnimations().forEach(a=>a.cancel())
+  const [draw,strike]=gesture[chip.dataset.group]
+  const frames=casting ? [
+    {transform:'none'}, {transform:draw,offset:.15},
+    {transform:strike,offset:.32,filter:'brightness(1.38)'},
+    {transform:'translateY(1%) scale(.98)',offset:.69},{transform:'none'}
+  ] : [{transform:'none'},{transform:'translateY(-3%) scale(1.05)'},{transform:'none'}]
+  bust.animate(frames,{duration:casting?610:340,delay:casting?0:254,easing:'ease-out'})
 }
 function pop(frame,depth) {
   const {bonds,cleared,points} = frame
-  const duration = bonds.length ? 192 : 142
+  const duration = animated() && bonds.length ? 282 : 154
+  if(animated()){
+    if(depth===1) for(const chip of chips){
+      const casting=bonds.find(b=>b.group===chip.dataset.group)
+      const awakening=frame.after.last[chip.dataset.group]
+      if(!casting && !awakening) continue
+      moveIdol(chip,casting)
+    }
+    if(bonds.length || depth>1) wind.gust(bonds,depth)
+  }
   fx.clear(frame,depth)
   sfx.clear(frame,depth)
   if (!reduced.matches) for (const i of cleared) {
@@ -213,10 +246,14 @@ function pop(frame,depth) {
   }
   const names = [...new Set(bonds.map(b=>families[b.group].name))]
   const bondName = names.length===2 && !names.includes('开宴') ? '十字破阵' : names.join(' + ')
-  const title = bondName || frame.label || (depth>1 ? depth+' 连消' : '')
+  const god = bonds.length===1 ? gods[bonds[0].group] : ''
+  const title = (god ? god+' · '+bondName : bondName) || frame.label || (depth>1 ? depth+' 连消' : '')
   const cls = bonds.length ? families[bonds[0].group].color : ''
   if (title) {
-    announce(title+(names.length===1 && bonds.some(b=>b.pair)?'合璧':''),cls,points)
+    const banner=announce(title+(names.length===1 && bonds.some(b=>b.pair)?'合璧':''),cls,points)
+    const upper=[...cleared].filter(i=>i<2*N).length
+    const lower=[...cleared].filter(i=>i>=N*(N-2)).length
+    if(upper>lower) banner.style.top='74%'
   } else {
     const center = [...cleared][Math.floor(cleared.size/2)]
     const node = flash('gain',[{opacity:1,transform:'translateY(8px)'},{opacity:1,offset:.6},{opacity:0,transform:'translateY(-22px)'}],460)
@@ -408,6 +445,8 @@ function toggleButton(id,on,enabledIcon,mutedIcon,label) {
 function settings() {
   sfx.enable(sound)
   fx.enable(animated())
+  if(!animated()) for(const chip of chips) chip.querySelector('.idol').getAnimations().forEach(a=>a.cancel())
+  wind.enable(animated())
   document.body.classList.toggle('calm',!animated())
   toggleButton('audio',sound,'sound','muted','音效')
   toggleButton('effects',animated(),'effects','quiet','特效')
@@ -431,23 +470,25 @@ $('effects').onclick=()=>{
   if (effects) fx.reward()
 }
 $('forge').onclick=()=>forge()
+$('theater').onclick=()=>{if(!busy) demo()}
+installGallery($('sheet'),dialog,()=>sfx.cue('tap'))
 $('share').onclick=()=>{if (!busy) shareCard(show)}
 $('atlas').onclick=()=>{
   const entry=key=>{
     const [pinyin,use,info]=vessels[key]
-    return `<div class="entry">${art(key)}<span><strong>${key} ${pinyin}</strong>${use}<small>${info}</small></span></div>`
+    return `<button class="entry" data-object="${key}">${art(key)}<span><strong>${key} ${pinyin}</strong>${use}<small>${info}</small></span><i aria-hidden="true">›</i></button>`
   }
-  const list=familyNames.map(f=>`<h3 class="${families[f].color}">${icon(families[f].color)}${f} · ${families[f].name}　${titleFor(f)}</h3>`+
+  const list=familyNames.map(f=>`<h3 class="${families[f].color}">${icon(families[f].color)}${gods[f]} · ${f}　${families[f].name}　${titleFor(f)}</h3>`+
     [...families[f].keys].map(entry).join('')).join('')
   const extra=Object.keys(vessels).filter(key=>!family(key)&&key!=='钟')
-  show('器物图鉴',`<section class="atlas">${list}<h3>乐器 · 鸣钟</h3>${entry('钟')}
+  show('器物图鉴',`<section class="atlas"><p class="notice">点选器物，左右拖动可看一周</p>${list}<h3>乐器 · 鸣钟</h3>${entry('钟')}
     <details><summary>更多馆藏 · ${extra.length} 件</summary>${extra.map(entry).join('')}</details></section>`)
 }
 $('help').onclick=()=>show('怎么玩',`
   <p><b>无限冲分</b>　拖动或点选相邻两格，横竖凑齐三个同名器物。每枚 10 分，四连清线，五连清同名，交叉炸开一圈。掉落连消从 2 倍逐级升至 5 倍。</p>
-  <p><b>同类羁绊</b>　连续两手主动消同类，第二手起每手触发技能。盘接盘纵消 5 格，盘接匜则合璧，冲掉整列并多得 ${pairBonus} 分。兵器横扫，食器十字爆破。掉落和无效交换不打断羁绊。</p>
+  <p><b>守护神</b>　青龙守水器，白虎守兵器，朱雀守食器。第一手点亮神像，连续两手主动消同类，第二手起每手触发技能。盘接盘纵消 5 格，盘接匜则合璧，冲掉整列并多得 ${pairBonus} 分。兵器横扫，食器十字爆破。掉落和无效交换不打断羁绊。</p>
   <p><b>鸣钟</b>　触发羁绊的每一手蓄一格，满 ${chargeMax} 格可敲钟。随后 ${bellHands} 手自动触发技能，首轮消除得分翻倍。换类可叠加钟记住的基础技能。</p>
-  <p><b>强化</b>　每达标一次得一颗铜星。升级只增加羁绊得分，消除范围看搭配。点器类找消法，换盘保留进度。</p>
+  <p><b>强化</b>　每达标一次得一颗铜星。升级只增加羁绊得分，消除范围看搭配。点神像找消法，换盘保留进度。</p>
   <button id="showDemo" data-umami-event="demo_play" class="watch">${icon('effects')} 播放特效演示</button>
   <p>最高分 <b>${fmt(state.best)}</b>　${canSave?'自动保存在本浏览器':'暂时无法存档'}</p>
   <div class="buttons"><button id="newGame">重新开局</button><button class="primary" id="resume">继续玩</button></div>`)
@@ -460,7 +501,7 @@ async function demo() {
   showBusy(true)
   unselect()
   clearTimeout(timer)
-  const controls=document.querySelectorAll('.hud,nav,#grid,footer,#help,#share')
+  const controls=document.querySelectorAll('.hud,nav,#grid,footer,#help,.release')
   controls.forEach(el=>el.inert=true)
   $('message').innerHTML='<b id="scene"></b><button id="skip">结束演示</button>'
   const skip=$('skip')
@@ -509,6 +550,8 @@ async function demo() {
     controls.forEach(el=>el.inert=false)
     unselect()
     fx.stop()
+    wind.reset()
+    for (const chip of chips) chip.querySelector(".idol").getAnimations().forEach(a=>a.cancel())
     $('frame').getAnimations({subtree:true}).forEach(anim=>anim.cancel())
     $('fx').replaceChildren()
     paint(state)
@@ -527,6 +570,6 @@ save()
 
 if (new URLSearchParams(location.search).get('demo')==='fx') {
   show('声光演示',`${art('jade')}<p class="intro">奔流 · 横扫 · 开宴 · 鸣钟合击</p>
-    <p class="notice">约 8 秒，沿用当前音效与动效设置。演示不计分，结束后回到原棋局。</p>
+    <p class="notice">约 9 秒，沿用当前音效与动效设置。演示不计分，结束后回到原棋局。</p>
     <div class="buttons"><button id="resume">直接玩</button><button class="primary" id="showDemo" data-umami-event="demo_play">播放演示</button></div>`)
 }

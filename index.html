@@ -12,7 +12,7 @@
   <meta property="og:description" content="先消盘，再消匜，看看水流会冲过哪一列。不限步数，边玩边认识青铜器。">
   <meta property="og:url" content="https://bronze-match3.xiaosang.cc/">
   <meta property="og:image" content="https://bronze-match3.xiaosang.cc/cover.jpg">
-  <meta property="og:image:alt" content="月下铜龙、编钟与六种青铜器组成的三消棋盘">
+  <meta property="og:image:alt" content="黄沙古殿中的青铜三消棋盘与三尊守护神">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
@@ -23,11 +23,6 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
-    <defs>
-      <linearGradient id="metal" x1="0" x2="1" y1="0" y2="1">
-        <stop stop-color="#fff5b7"/><stop offset=".36" stop-color="#d39346"/><stop offset=".56" stop-color="#ffe29a"/><stop offset="1" stop-color="#935523"/>
-      </linearGradient>
-    </defs>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-9q5 6 0 12"/></symbol>
     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 7 4.6c-2 1-2 1.8-2 2.4M12 20v-.4"/></symbol>
@@ -37,14 +32,12 @@
     <symbol id="i-water" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M16 1C14 8 5 14 5 20a11 11 0 0 0 22 0C27 13 20 10 16 1ZM9 17c0 5 4 9 9 10-6 2-12-3-9-10Z"/></symbol>
     <symbol id="i-blade" viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><path id="saber" d="M2 2l6 2 17 17 3-3 2 2-4 4 5 5-2 2-5-5-4 4-2-2 3-3L4 8z"/><path d="m30 2-6 2-7 7 4 4 7-7ZM11 17l-4 4-3-3-2 2 4 4-5 5 2 2 5-5 4 4 2-2-3-3 4-4z"/></g></symbol>
     <symbol id="i-feast" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M2 14h28c-2 9-8 12-14 12S4 23 2 14Zm8 13h12v3H10z"/><path d="M10 10c-4-4 3-4 0-8m6 8c-4-4 3-4 0-8m6 8c-4-4 3-4 0-8"/></symbol>
-    <symbol id="i-corner" viewBox="0 0 75 75">
-      <path fill="#092934" stroke="#935524" d="M1 12 12 1H73l-9 9H35v9H19v16h-9v29L1 73Z"/>
-      <path stroke="url(#metal)" stroke-width="2.7" d="M70 3H13L3 13v57M39 3v10H23v10H13v16H3M26 4v10H14V4M4 14h10v12H4M49 3v5h8V3M3 49h5v8H3"/>
-      <path transform="translate(12 12)" d="M0-9 9 0 0 9-9 0z" fill="#2bc2b5" stroke="#f1c16f"/>
-      <path fill="#b8ffdf" stroke="none" d="M12 6v6H6Z"/>
-    </symbol>
   </svg>
-  <div id="motes" aria-hidden="true"></div>
+  <div id="sanctuary" aria-hidden="true">
+    <img class="brazier west" alt="" src="/relic/brazier.webp">
+    <img class="brazier east" alt="" src="/relic/brazier.webp">
+    <canvas id="wind"></canvas>
+  </div>
   <header>
     <h1><img src="/relic/title.webp" alt="路普循环"><span>三消</span></h1>
     <div class="utility">
@@ -55,11 +48,13 @@
   </header>
   <main>
     <section class="hud" aria-label="分数与鸣钟">
-      <div id="stage"></div>
-      <div class="scoreboard">
-        <div class="stats"><span>得分</span><span>目标 <b id="target"></b></span></div>
-        <strong id="score"></strong>
-        <div class="meter"><i id="fill"></i></div>
+      <div class="ledger">
+        <div id="stage"></div>
+        <div class="scoreboard">
+          <div class="stats"><span>得分</span><span>目标 <b id="target"></b></span></div>
+          <strong id="score"></strong>
+          <div class="meter"><i id="fill"></i></div>
+        </div>
       </div>
       <button id="bell">
         <img alt="" src="/relic/bell.webp">
@@ -68,10 +63,6 @@
     </section>
     <nav id="families" aria-label="按器类找搭配"></nav>
     <div id="frame">
-      <svg class="corner"><use href="#i-corner"/></svg>
-      <svg class="corner"><use href="#i-corner"/></svg>
-      <svg class="corner"><use href="#i-corner"/></svg>
-      <svg class="corner"><use href="#i-corner"/></svg>
       <div id="grid" role="group" aria-label="青铜器棋盘"></div>
       <canvas id="sparks" hidden aria-hidden="true"></canvas>
       <div id="fx" aria-hidden="true"></div>
@@ -86,8 +77,9 @@
   </main>
   <aside class="release" aria-label="游戏信息">
     <a href="https://github.com/holynova/bronze-match3" rel="noopener noreferrer" target="_blank" data-umami-event="repo_open">GitHub</a>
+    <button id="theater" data-umami-event="demo_play">演示</button>
     <button id="share">分享</button>
-    <span>v0.3.1</span>
+    <span>v0.4.0</span>
   </aside>
   <noscript>请启用 JavaScript 后重新载入游戏。</noscript>
   <dialog aria-labelledby="title">

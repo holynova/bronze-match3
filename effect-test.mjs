@@ -11,7 +11,7 @@ const server=await preview({preview:{host:'127.0.0.1',port:0,open:false},logLeve
 let browser
 try {
   await mkdir(out,{recursive:true})
-  browser=await (safari?webkit:chromium).launch(safari?{}:{channel:'chrome'})
+  browser=await (safari?webkit:chromium).launch(safari || process.argv.includes('--chromium') ? {} : {channel:'chrome'})
   const page=await browser.newPage({viewport:{width:539,height:963},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
   page.setDefaultTimeout(4200)
   const errors=[]
@@ -70,6 +70,14 @@ try {
   const roll=()=>{let seed=8;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
   roll()
   assert.deepEqual(start(),base)
+  assert.equal(await page.locator('.idol img').count(),3)
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/spin/'))),false)
+  await page.waitForFunction(()=>{
+    const c=document.getElementById('wind')
+    const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+    for(let j=3;j<rgba.length;j+=112) if(rgba[j]>100)return true
+    return false
+  })
   await photo('portrait')
   for(const [name,a,b,last,samples] of [
     ['jade',24,25,{},[.32]],
@@ -79,6 +87,7 @@ try {
   ]) {
     const game={...base,last}
     await setup(game)
+    assert.deepEqual(await page.locator('.bond.lit').evaluateAll(els=>els.map(el=>el.dataset.group)),Object.keys(last))
     await tap(a)
     await page.waitForFunction(()=>decoded===6)
     await tap(b)
@@ -103,6 +112,7 @@ try {
     window.canvasShown=false
     new MutationObserver(()=>window.canvasShown=true).observe(document.getElementById('sparks'),{attributeFilter:['hidden']})
   })
+  assert(await page.locator('#wind').isHidden())
   await page.tap('#hint')
   const pair=await page.locator('.hinted').evaluateAll(nodes=>nodes.map(n=>+n.dataset.cell))
   assert.equal(pair.length,2)
@@ -120,6 +130,32 @@ try {
   await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
   assert.equal(await page.locator('.atlas .entry').count(),11)
   await photo('collection')
+  const objects=await page.locator('.atlas [data-object]').evaluateAll(els=>els.map(e=>e.dataset.object))
+  assert.equal(new Set(objects).size,11)
+  const slider=page.locator('.turn canvas')
+  for(const key of objects){
+    await page.locator('[data-object="'+key+'"]').tap()
+    await slider.waitFor({state:'visible'})
+    const front=await slider.evaluate(c=>c.toDataURL())
+    await page.locator('.rotate button').last().tap()
+    assert.equal(await slider.getAttribute('aria-valuenow'),'18')
+    assert(front!==await slider.evaluate(c=>c.toDataURL()),key+' did not rotate')
+    await slider.press('Home')
+    await slider.press('ArrowLeft')
+    assert.equal(await slider.getAttribute('aria-valuenow'),'342')
+    if(key==='鼎'){
+      const {x,y,width}=await slider.boundingBox()
+      await page.mouse.move(x+width/4,y+width/2)
+      await page.mouse.down()
+      await page.mouse.move(x+width*.75,y+width/2,{steps:6})
+      await page.mouse.up()
+      assert.equal(await slider.getAttribute('aria-valuenow'),'162')
+      await photo('turn')
+    }
+    await page.locator('.specimen .buttons button').tap()
+    assert(await page.locator('.atlas').isVisible())
+  }
+  console.log('Rotated',objects.join('、'))
   await page.tap('#close')
   await page.emulateMedia({reducedMotion:'no-preference'})
   const beforeDemo=await read()
@@ -131,6 +167,8 @@ try {
     await page.waitForSelector('#sparks:not([hidden])')
     assert.deepEqual(await read(),beforeDemo)
   }
+  // The last scene includes a separate bell animation, a swap and a two-idol cast.
+  await page.locator('#scene').waitFor({state:'detached',timeout:7800})
   await settled()
   assert.deepEqual(await read(),beforeDemo)
   assert.deepEqual(await page.locator('.tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.type)),beforeDemo.game.board)
@@ -141,16 +179,28 @@ try {
   await settled()
   assert.deepEqual(await read(),beforeDemo)
   assert.equal(await page.locator('.hinted').count(),0)
+  await page.waitForFunction(()=>[...document.querySelectorAll('.piece img')].every(img=>
+    img.complete && img.naturalWidth && img.dataset.v===img.closest('.tile').dataset.type))
   console.log('Demonstration complete, skip and saved game OK')
-  for (const [width,height] of [[320,568],[568,320],[412,915],[768,1024],[844,390],[667,375],[1024,768],[1280,800],[1536,960]]) {
+  for (const [width,height] of [[320,568],[568,320],[390,844],[412,915],[768,1024],[844,390],[667,375],[1024,768],[1000,800],[1280,800],[1366,768],[1536,960]]) {
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
     const issues=await page.evaluate(()=>{
       const rect=s=>document.querySelector(s).getBoundingClientRect()
       const problems=[]
       if(document.documentElement.scrollHeight>innerHeight||document.documentElement.scrollWidth>innerWidth) problems.push('overflow')
-      if(rect('h1').bottom>rect('.hud').top && rect('h1').right>rect('.hud').left) problems.push('title overlap')
-      if(rect('#help').bottom>rect('.hud').top && rect('#help').left<rect('.hud').right) problems.push('help overlap')
+      const overlap=(a,b)=>Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1 &&
+        Math.min(a.right,b.right)>Math.max(a.left,b.left)+1
+      for(const s of ['h1','#help','#audio','#effects','.ledger','.hud','#bell','.idol','.plate','#grid','#message','footer','.release']){
+        const r=rect(s)
+        if(r.width && (r.top< -1 || r.left< -1 || r.right>innerWidth+1 || r.bottom>innerHeight+1)) problems.push(s+' clipped')
+      }
+      for(const a of ['h1','#help','#audio','#effects']) for(const b of ['.ledger','#bell','.hud','.idol']){
+        if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
+      }
+      for(const [a,b] of [['.plate','#grid'],['.release','footer'],['#effects','h1'],['#help','h1']]){
+        if(overlap(rect(a),rect(b))) problems.push(a+' overlaps '+b)
+      }
       return problems
     })
     console.log(width,height,issues)

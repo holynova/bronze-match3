@@ -1,14 +1,20 @@
 # Bronze Match 3 · 路普循环
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · v0.3.1
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.4.0
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
-[Play in your browser](https://bronze-match3.xiaosang.cc/) · [Try the eight-second effects demo](https://bronze-match3.xiaosang.cc/?demo=fx)
+[Play the public build v0.3.1](https://bronze-match3.xiaosang.cc/) · [Try the public demo](https://bronze-match3.xiaosang.cc/?demo=fx)
 
-![A water vessel match lights up the next move on a moonlit bronze board](assets/screenshot.png)
+![The Azure Dragon lights up over a bronze board flanked by braziers](assets/screenshot.png)
 
 [Watch the short gameplay recording](assets/demo.mp4) · [Mobile view](assets/mobile.png)
+
+## Meet the guardians
+
+A first match sends a spark to one guardian. Match its family again to call down the Azure Dragon’s flood, the White Tiger’s sweep of sand or the Vermilion Bird’s flames. Tap a guardian to find a move in its family.
+
+Open the guide with **图鉴** and select a bronze. Drag or use the arrow keys to turn it. The game loads twenty views of each piece on demand. Try comparing the spout of the **匜** with the shallow bowl of the **盘**.
 
 ## Make a pair
 
@@ -39,8 +45,22 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the address Vite prints. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit.
+Open the address Vite prints. Add `?demo=fx` and tap **播放演示** for a nine-second preview of the guardians and the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
 
 ## Data and artwork
 
-Progress and sound preferences stay in this browser for this site. Local and public games have separate saves. The public site uses Umami for usage statistics. The illustrations were made with OpenAI image generation and the sound effects with Sound. The artwork is stylized for play. The game uses system fonts. No open-source license has been specified.
+Progress and sound preferences stay in this browser for this site. Local and public games have separate saves. The public site uses Umami for usage statistics. Blender Cycles renders the models as sprites with stylized enamel finishes. The guardians, scenery and border were made with built-in OpenAI image generation. The game keeps the original lettering and six Sound effects. Web Audio adds a sweep of wind to each cast. The game uses system fonts. No open-source license has been specified.
+
+
+## Render assets
+
+The game runs directly from the included WebP files. To rebuild them, install Blender 5, FFmpeg and cwebp. Run these commands from the repository root.
+
+```sh
+blender -b -t 6 --python-exit-code 1 -P tools/foundry.py
+blender -b -t 6 --python-exit-code 1 -P tools/foundry.py -- --spin
+node tools/sprites.mjs
+node tools/elements.mjs
+```
+
+The Blender scene and transparent PNGs go into `../atelier/sanctum/`. Rendering skips existing frames. For a fresh render, pass `--out DIR` after the Blender argument separator and run `node tools/sprites.mjs DIR`. Without the original paintings, the packer keeps the included guardians, border and scenery. The last command bakes animated flame, foam and dust textures.

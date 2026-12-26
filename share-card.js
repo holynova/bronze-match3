@@ -26,6 +26,12 @@ async function renderCard() {
   canvas.height=1260
   const ctx=canvas.getContext('2d')
   ctx.drawImage(scene,0,0,900,1599)
+  const shade=ctx.createLinearGradient(0,195,0,1004)
+  for(const [stop,alpha] of [[0,0],[.3,.36],[.54,.12],[.73,.56],[1,.64]]){
+    shade.addColorStop(stop,'rgba(8,23,24,'+alpha+')')
+  }
+  ctx.fillStyle=shade
+  ctx.fillRect(0,195,900,1065)
   ctx.strokeStyle='#efc57f'
   ctx.lineWidth=3
   ctx.strokeRect(22,22,856,1216)

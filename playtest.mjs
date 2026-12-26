@@ -11,7 +11,7 @@ let browser
 try {
   await mkdir(out,{recursive:true})
   const url = server.resolvedUrls.local[0].replace(/\/$/,'')
-  browser = await (safari ? webkit : chromium).launch(safari ? {} : {channel:'chrome'})
+  browser = await (safari ? webkit : chromium).launch(safari || process.argv.includes('--chromium') ? {} : {channel:'chrome'})
   for (const [width,height] of [[1366,768],[390,844]]) {
     const touch = width < 500
     const page = await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,

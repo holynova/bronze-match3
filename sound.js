@@ -5,7 +5,7 @@ const clips = ['jade','water','blade','fire','bell','arc']
 const materials = {水器:'water',兵器:'blade',食器:'fire'}
 
 export function createSound() {
-  let ctx, master, limiter, enabled=false
+  let ctx, master, limiter, noise, enabled=false
   const buffers=new Map()
   const playing=new Set()
   function stop() {
@@ -46,12 +46,13 @@ export function createSound() {
     master.gain.cancelScheduledValues(ctx.currentTime)
     master.gain.setTargetAtTime(enabled ? .72:0,ctx.currentTime,.008)
   }
-  function output(source,pan,amount) {
+  function output(source,pan,amount,filter) {
     playing.add(source)
     source.onended=()=>playing.delete(source)
     const env=ctx.createGain()
     env.gain.value=amount
-    source.connect(env)
+    if(filter) source.connect(filter).connect(env)
+    else source.connect(env)
     if(pan && ctx.createStereoPanner) {
       const position=ctx.createStereoPanner()
       position.pan.value=pan
@@ -77,6 +78,34 @@ export function createSound() {
     sound.playbackRate.value=rate
     output(sound,pan,volume)
     sound.start(ctx.currentTime+delay)
+  }
+  // Sweep a band of noise with the leading edge of each spell. Keep this
+  // independent of the random sequence used to refill the board.
+  function rush(kind,pan,echo){
+    if(!noise){
+      noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.82),ctx.sampleRate)
+      const data=noise.getChannelData(0)
+      let seed=56324
+      for(let i=0;i<data.length;i++){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0
+        data[i]=seed/2147483648-1
+      }
+    }
+    const [low,peak,end,tail]=kind==='blade'?[430,3800,410,.73]:
+      kind==='water'?[260,2100,730,.71]:[120,1290,110,.55]
+    const t=ctx.currentTime, src=ctx.createBufferSource(), filter=ctx.createBiquadFilter()
+    src.buffer=noise
+    filter.type='bandpass'
+    filter.Q.value=.79
+    filter.frequency.setValueAtTime(low,t)
+    filter.frequency.exponentialRampToValueAtTime(peak,t+.113)
+    filter.frequency.exponentialRampToValueAtTime(end,t+tail)
+    const env=output(src,pan,0,filter)
+    env.setValueAtTime(0,t)
+    env.linearRampToValueAtTime(echo?.13:.24,t+.108)
+    env.exponentialRampToValueAtTime(.045,t+tail*.65)
+    env.exponentialRampToValueAtTime(.0001,t+tail)
+    src.start(t,0,tail)
   }
   function cue(type) {
     if(!enabled) return
@@ -105,7 +134,10 @@ export function createSound() {
     if(bonds.length) {
       for(const b of bonds) {
         const side=(b.at%N/(N-1)-.5)*1.2
-        sample(materials[b.group],b.echo ? .53:.86,b.pair ? .94:1.07,side)
+        const kind=materials[b.group]
+        rush(kind,side,b.echo)
+        sample(kind,b.echo ? .53:.86,b.pair ? .94:1.07,side,.073)
+        if(kind==='fire') hit(105,38,.19,.37,side,.11)
       }
       if(bonds.length>1 || bonds.some(b=>b.pair)) sample('arc',.45,1.35,-pan,.046)
     } else if(rays.length || bursts.length || cleared.size>=5) {

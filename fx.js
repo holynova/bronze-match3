@@ -1,4 +1,5 @@
-import {N} from './game.js'
+import {stamp} from './elements.js'
+import {N,families} from './game.js'
 
 // All positions use grid coordinates. The rectangular phone board and the square
 // desktop board share the same paths. The simulation's random stream is untouched.
@@ -29,13 +30,15 @@ export function createFX(canvas,grid,bell) {
     cellW=bounds.width/N
     cellH=bounds.height/N
     ratio=Math.min(devicePixelRatio||1,1.75)
-    // Also include the bell and a small bleed for flying sparks.
-    const padding=Math.ceil(cellW*.8)
-    const r=bellRect()
-    const left=Math.ceil(padding+Math.max(0,bounds.left-r.left))
-    const top=Math.ceil(padding+Math.max(0,bounds.top-r.top))
-    const bottom=Math.min(padding,Math.max(0,innerHeight-bounds.bottom-5))
-    const width=Math.ceil(bounds.width+left+padding), height=Math.ceil(bounds.height+top+bottom)
+    // The bell can sit to either side of the board. Include the statues
+    // and bell in the same effect space while clipping to the viewport.
+    const padding=cellW*.92
+    const r=bellRect(), nav=document.getElementById('families').getBoundingClientRect()
+    const left=Math.ceil(bounds.left-Math.max(0,Math.min(bounds.left,r.left,nav.left)-padding))
+    const top=Math.ceil(bounds.top-Math.max(0,Math.min(bounds.top,r.top,nav.top)-padding))
+    const right=Math.min(innerWidth-2,Math.max(bounds.right,r.right,nav.right)+padding)
+    const bottom=Math.min(innerHeight-2,Math.max(bounds.bottom,r.bottom,nav.bottom)+padding)
+    const width=Math.floor(right-bounds.left+left),height=Math.floor(bottom-bounds.top+top)
     Object.assign(canvas.style,{left:(grid.offsetLeft-left)+'px',top:(grid.offsetTop-top)+'px',width:width+'px',height:height+'px'})
     const w=Math.round(width*ratio),h=Math.round(height*ratio)
     if(canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h}
@@ -208,32 +211,35 @@ export function createFX(canvas,grid,bell) {
   function stream({line,effect}) {
     const from=point(line[0]),to=point(line.at(-1))
     const vertical=from.x===to.x
-    const color=colors[effect]
+    const claw=effect==='blade'
+    const color=claw?'#ffbd56':colors[effect]
     const length=line.length-.08
     const angle=vertical?Math.PI/2:0
     const water=effect==='water'
-    animate(water?430:350,t=>{
+    if(water) torrent(from,line)
+    else if(effect==='blade'||effect==='gold') sandstorm(from,to,effect==='gold')
+    animate(water?510:410,t=>{
       const tip=length*out(t*1.85),fade=(1-t)**1.4
       g.save()
       g.translate(from.x,from.y)
       g.rotate(angle)
       g.translate(-.46,0)
-      glow(tip*.5,0,tip*.6,color,fade*.76,.68)
+      glow(tip*.5,0,tip*.6,color,fade*(claw?.24:.58),.68)
       if(water) {
-        for(let j=0;j<6;j++){
+        for(let j=0;j<4;j++){
           g.beginPath()
           for(let i=0;i<=48;i++){
             const u=i/48,x=tip*u
             const y=Math.sin(x*3.5+j*1.07-t*13)*(.19+Math.sin(u*Math.PI)*.19)*Math.sin(u*Math.PI)
             g.lineTo(x,y)
           }
-          stroke(j%3?'#4dceff':'#edffff',fade*(j%3 ? .59:.77),j%3 ? .088:.029)
+          stroke(j%3?'#4dceff':'#edffff',fade*.62,j%3 ? .053:.022)
         }
         for(let j=0;j<4;j++){
           const x=length*((t*1.8+j/4)%1)
           if (x<tip)circle(x,0,.09,'#a7f6ff',fade*.85,.018,.35)
         }
-      } else {
+      } else if(!claw) {
         // A blade has a solid tapered light edge, with a second crescent trailing it.
         for (const side of [-1,1]) {
           g.beginPath()
@@ -247,43 +253,235 @@ export function createFX(canvas,grid,bell) {
       }
       g.beginPath()
       g.moveTo(0,0);g.lineTo(tip,0)
-      stroke(color,.68*fade,.14)
-      stroke('#f4ffff',fade,.047)
+      if(!claw) {
+        stroke(color,.55*fade,.11)
+        stroke('#f4ffff',.85*fade,.032)
+      }
       glow(tip,0,.5,color,fade)
       star(tip,0,.31,0,white,fade)
       g.restore()
     })
-    if(effect==='blade' || effect==='gold') bolt(from,to,color,28)
+    if(effect==='gold') bolt(from,to,color,28)
     for(const [i,k] of line.entries()){
       sparks(point(k),color,5,.8,15+i*11,water?'spray':effect==='feast'?'fire':'gem')
     }
   }
 
-  function eruption(p,radius) {
-    const {x,y}=p
-    const tongues=Array.from({length:18},(_,i)=>({dir:i*TAU/18,length:between(.57,1.12)}))
-    animate(435,t=>{
-      const r=(.1+.9*out(t))*radius,alpha=(1-t)**1.42
-      glow(x,y,r*1.34,colors.feast,alpha*.9)
-      circle(x,y,r,'#ff8735',alpha,.075)
-      circle(x,y,r*.9,colors.gold,alpha,.019)
+  // Work in the local coordinates of the statue so the gesture fits small screens.
+  function crest(idol,r,kind){
+    animate(560,t=>{
+      const lift=out(t*1.73), power=Math.sin(Math.PI*t)**.86
       g.save()
-      g.translate(x,y)
-      for(const {dir,length} of tongues){
+      g.translate(idol.x,idol.y)
+      g.scale(r.width/cellW,r.height/cellH)
+      for(const sign of [-1,1]){
         g.save()
-        g.rotate(dir+t*.7)
-        g.beginPath()
-        g.moveTo(r*.13,0)
-        g.quadraticCurveTo(r*.64,-r*.32,r*length,r*.17)
-        g.quadraticCurveTo(r*.47,-r*.1,r*.13,0)
-        g.globalAlpha=.85*alpha
-        g.fillStyle=colors.feast
-        g.fill()
+        g.scale(sign,1)
+        if(kind==='feast'){
+          for(let j=0;j<4;j++){
+            g.save()
+            g.translate(.32+lift*(.12+j*.04),.24-j*.068)
+            g.rotate(.18+j*.27-.21*lift)
+            stamp(g,'flame',j*11+31*t,0,-.21*lift,.32,.78*lift,power*.83)
+            g.restore()
+          }
+        }else if(kind==='water'){
+          for(let j=0;j<3;j++){
+            const x=.31+lift*(.21+.07*j)
+            g.beginPath()
+            g.moveTo(.18,.24)
+            g.bezierCurveTo(x,.29,x+.14,.1-lift*.34,.31,-.3*lift)
+            stroke('#249cff',.56*power,.047)
+            stroke('#96efff',.91*power,.01)
+            const a=.3+j*.6+4.35*t
+            glow(.16+x*.73*Math.sin(a),.29*Math.cos(a)-.02,.054,'#71faff',power)
+          }
+        }else{
+          for(let j=0;j<3;j++){
+            const phase=clamp(t*1.76-j*.18)
+            g.beginPath()
+            g.arc(0,.15,.16+.63*out(phase),-.73,.31)
+            stroke('#ffca59',.89*Math.sin(phase*Math.PI),.027-.021*phase)
+            stamp(g,'dust',j,.31+.41*lift,.072*j-.08,.48,.49,.8*power)
+          }
+        }
         g.restore()
       }
       g.restore()
     })
-    sparks(p,colors.gold,34,radius*1.07,22,'fire')
+  }
+
+  // The first successful hand carries a spark back to the idol. On a bond
+  // the direction reverses so the player can see exactly who cast the skill.
+  function invoke(group,at,casting) {
+    const element=document.querySelector(`[data-group="${group}"] .idol`)
+    const r=element.getBoundingClientRect()
+    const eye=element.querySelector('i').getBoundingClientRect()
+    const idol={x:(r.left+.5*r.width-bounds.left)/cellW,y:(eye.top+.5*eye.height-bounds.top)/cellH}
+    const kind=families[group].color
+    const color=colors[kind]
+    const from=casting?idol:at,to=casting?at:idol
+    if(casting)crest(idol,r,kind)
+    const flight=casting?175:314
+    const trail=(p,k)=>{
+      const u=clamp(p), f=Math.sin(u*Math.PI)
+      return {x:from.x+(to.x-from.x)*u+f*(.5+k*.24*Math.cos(10*u)),
+        y:from.y+(to.y-from.y)*u-f*(.36+k*.16*Math.sin(12*u))}
+    }
+    animate(flight+175,t=>{
+      const v=t*(flight+175)/flight
+      for(const k of [-1,0,1]){
+        g.beginPath()
+        for(let j=0;j<19;j++){
+          const p=trail(v-j*.03,k)
+          g.lineTo(p.x,p.y)
+        }
+        stroke(color,(k?.51:.88)*(1-t),k?.024:.065)
+      }
+      for(let j=0;j<15;j++){
+        const p=trail(v-.032*j,0)
+        glow(p.x,p.y,.26-j*.013,color,.3*(1-t))
+      }
+      const head=trail(v,0)
+      star(head.x,head.y,.26*(1-t),v*3,white,.83*(1-t))
+      if(casting && kind==='feast')stamp(g,'flame',t*20,head.x,head.y-.31,1,1.2,1-t)
+    })
+    const delay=casting?0:flight
+    animate(503,t=>{
+      const strength=(1-t)**1.3
+      glow(idol.x,idol.y,1.38,color,.22*strength)
+      glow(idol.x,idol.y,1.44,color,.69*strength,.054)
+      const sep=(r.left+r.width/2-eye.left-eye.width/2)/cellW
+      for(const d of [-sep,sep]){
+        glow(idol.x+d,idol.y,.23,color,strength)
+        star(idol.x+d,idol.y,.119,0,white,strength)
+      }
+    },delay)
+    sparks(idol,color,casting?23:10,.76,delay,kind==='feast'?'fire':'gem')
+  }
+
+  function sandstorm(from,to,gilded) {
+    const length=Math.hypot(to.x-from.x,to.y-from.y)+.88
+    const angle=Math.atan2(to.y-from.y,to.x-from.x)
+    const grit=Array.from({length:Math.ceil(length*46)},()=>({
+      x:random(),y:between(-.78,.78),wind:between(-.05,.74),
+      radius:between(.006,.027),spin:between(0,19),life:between(.48,.98)
+    }))
+    animate(798,t=>{
+      const head=out(2.34*t)
+      g.save()
+      g.translate(from.x,from.y)
+      g.rotate(angle)
+      g.translate(-.4,0)
+      g.globalCompositeOperation='source-over'
+      for(let i=0;i<=length*3;i++){
+        const u=i/(length*3)
+        if(u>head)break
+        const life=clamp((t-u*.15)*1.3)
+        const dir=i%2?1:-1
+        const y=dir*(.13+life*.58+.17*Math.sin(7*t+13*u))
+        stamp(g,'dust',i,length*u+life*.81,y,1.85+life*1.2,1.48+life*1.08,.98*(1-life)**1.35)
+      }
+      // A rolling front lifts off the line, followed by darker and slower grains.
+      for(let i=0;i<5;i++){
+        const a=1.257*i+8*t
+        stamp(g,'dust',i,head*length+.29*Math.cos(a),Math.sin(a)*.48,1.31,1.88,clamp(1-1.73*t))
+      }
+      for(const p of grit){
+        const u=(t-p.x*.209)/p.life
+        if(u>=1||u<0||p.x>head)continue
+        const x=p.x*length+p.wind*out(u)*1.37
+        const y=p.y*(.31+out(u)*1.46)+u*u*.81
+        const r=p.radius*(1-u)
+        g.fillStyle=p.spin>12?'#713307':p.spin>6?'#ffc159':'#fff4c1'
+        g.globalAlpha=(1-u)*(.7+.27*Math.sin(u*27+p.spin))
+        g.fillRect(x,y,r*(2+6*p.wind),r*1.34)
+        if(p.radius>.022)glow(x,y,r*5,'#ff9122',.33*(1-u))
+      }
+      g.globalCompositeOperation='lighter'
+      if(!gilded) for(const side of [-1,0,1]){
+        const tip=length*head
+        const delta=side*.295
+        g.beginPath()
+        g.moveTo(0,delta-.15)
+        g.bezierCurveTo(.2*tip,delta+.38,.78*tip,delta-.51,tip,delta)
+        g.bezierCurveTo(.62*tip,delta-.34,.26*tip,delta+.46,0,delta-.15)
+        g.globalAlpha=.79*clamp(1-t*1.97)
+        g.fillStyle=side?'#ffd781':'#e5ffee'
+        g.fill()
+      }
+      g.restore()
+    })
+  }
+
+  function torrent(from,line){
+    const n=line.length
+    const drops=Array.from({length:n*12},()=>({
+      y:random()*n,dx:between(-.98,.98),dy:between(-.69,.25),
+      life:between(.51,1),r:between(.013,.054)
+    }))
+    animate(652,t=>{
+      const tip=out(2.25*t)*n
+      g.save()
+      g.translate(from.x,from.y-.5)
+      g.beginPath()
+      g.rect(-1,-.1,2,tip+.12)
+      g.clip()
+      for(let j=0;j<n;j++){
+        const k=clamp(t*1.49-.23*j/n)
+        const wave=Math.sin(j*2.9-t*12)*.21
+        g.globalCompositeOperation='source-over'
+        stamp(g,'foam',j+25*t,wave*.3,j+.48,1.33,2.17,(1-k)**1.5)
+        g.globalCompositeOperation='lighter'
+        stamp(g,'foam',13+j+34*t,wave,j+.54,1.31,1.65,.75*(1-k)**1.78)
+      }
+      g.restore()
+      for(const d of drops){
+        if(d.y>tip)continue
+        const u=(t-.112*d.y/n)/d.life
+        if(u<0 || u>1)continue
+        const x=from.x+d.dx*(.28+.91*out(u)),y=from.y-.48+d.y+d.dy*u+1.36*u*u
+        glow(x,y,d.r*2,'#2ecfff',.63*(1-u))
+        circle(x,y,d.r*(1-u),'#76dfff',1-u,.012,d.r*1.22)
+        glow(x-.008,y-.011,d.r*.82,'#fbffff',1-u)
+      }
+    })
+  }
+
+  function eruption({x,y},radius){
+    const jets=Array.from({length:13},(_,i)=>({
+      phase:i*3.85,dir:i*TAU/13,scale:between(.62,1.08),height:between(1.04,1.82)
+    }))
+    animate(701,t=>{
+      const power=clamp(1-t),lift=out(t*2.73),front=radius*lift
+      g.save()
+      g.translate(x,y)
+      g.globalCompositeOperation='source-over'
+      for(const j of jets){
+        const dx=Math.cos(j.dir),dy=Math.sin(j.dir)
+        stamp(g,'dust',j.phase,dx*front*1.19,dy*front*1.02-t*.31,
+          radius*(.47+1.22*t),radius*(.71+1.48*t),power**1.67)
+      }
+      for(const j of jets){
+        const dx=Math.cos(j.dir)*j.scale*front,dy=Math.sin(j.dir)*j.scale*front*.74
+        const size=radius*(.26+lift*.68)*(.58+power*.59)
+        const h=size*j.height*(1.25-.54*t)
+        g.save()
+        g.translate(dx,dy-t*.43)
+        g.rotate(dx*.42)
+        stamp(g,'flame',j.phase+t*29,0,-h*.338,size*1.32,h,clamp(1.49-t*1.63)**1.4)
+        g.restore()
+      }
+      g.globalCompositeOperation='lighter'
+      glow(0,0,radius*1.28,'#ff430b',power**2*.63)
+      glow(0,0,radius*.87,'#ffb01a',power**4)
+      glow(0,0,radius*1.76,'#ffe893',power**5,.091)
+      stamp(g,'flame',32*t,0,-radius*.43,radius*1.35,radius*2.13,power**1.65)
+      circle(0,0,front*1.13,'#ffbf66',power**3,.031,front*.91)
+      g.restore()
+    })
+    sparks({x,y},colors.gold,53,radius*1.17,32,'fire')
+    sparks({x,y},'#ff5815',29,radius*.97,143,'fire')
   }
 
   function collect(p) {
@@ -332,6 +530,15 @@ export function createFX(canvas,grid,bell) {
     const hits=[...cleared]
     const strong=bonds.length || rays.length || bursts.length || hits.length>=5
     const origin=point(bonds[0]?.at ?? hits[Math.floor(hits.length/2)])
+    if(bonds.length){
+      for(const b of bonds)invoke(b.group,point(b.at),true)
+      start+=103
+    }else if(depth===1){
+      for(const [group,keys] of Object.entries(frame.after.last)){
+        const source=hits.find(i=>keys.includes(before.board[i]))
+        if(source!==undefined)invoke(group,point(source),false)
+      }
+    }
     for(const [i,id] of hits.entries()){
       const p=point(id)
       impact(p,gem[before.board[id]],strong,Math.min(i*9,64))
@@ -348,7 +555,7 @@ export function createFX(canvas,grid,bell) {
         bolt(point(hits[j-1]),point(hits[j]),colors.arc,j*8,245)
       }
     }
-    if (bonds.some(b=>b.pair)) seal(origin,1.74,colors.gold)
+    if (bonds.some(b=>b.pair)) seal(origin,1.74,colors.gold,43)
     if(frame.after.charge>before.charge) collect(origin)
     if(strong) {
       const amplitude=bonds.length>1 || bursts.length ? 3.8 : 1.9
