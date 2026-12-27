@@ -347,3 +347,39 @@ test('every name has a speech cue and a distinct stable color per exhibition',()
     end=start+duration
   }
 })
+
+test('landing checks agree with a full scan for all 84 swaps on 240 boards',()=>{
+  const lines=[]
+  for(const step of [1,N])for(let i=0;i<N;i++){
+    lines.push(Array.from({length:N},(_,j)=>step===1?i*N+j:i+j*N))
+  }
+  const pairs=lines.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b]))
+  // Scan the entire board after swapping to catch edge wraps, false triples
+  // through the vacated cell, long runs and simultaneous matches on both axes.
+  function scan(board){
+    const moves=[]
+    for(const [a,b] of pairs){
+      if(board[a]===board[b])continue
+      const next=board.slice()
+      next[a]=board[b]
+      next[b]=board[a]
+      const runs=[]
+      for(const line of lines){
+        for(let i=0;i<N;){
+          const type=next[line[i]]
+          let j=i+1
+          while(j<N && next[line[j]]===type)j++
+          if(j-i>=3)runs.push({line,hit:line.slice(i,j),type})
+          i=j
+        }
+      }
+      if(runs.some(r=>r.hit.includes(a)||r.hit.includes(b)))moves.push({a,b,runs})
+    }
+    return moves
+  }
+  for(let i=0;i<240;i++){
+    const keys=exhibits[i%exhibits.length].keys
+    const board=i%2===0?start().board:Array.from({length:N*N},()=>keys[Math.floor(Math.random()*keys.length)])
+    assert.deepEqual(options(board),scan(board))
+  }
+})

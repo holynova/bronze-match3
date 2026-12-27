@@ -2,7 +2,7 @@ import {createHearth} from './hearth.js'
 import {shareCard} from './share-card.js'
 import {createWind} from './elements.js'
 import {installGallery} from './gallery.js'
-import {createFX} from './fx.js'
+import {createFX} from './fx-controller.js'
 import {createSound} from './sound.js'
 import {categories, exhibits, enamelOf} from './collection.js'
 import {N, vessels, exhibitOf, groupFor, switchExhibit, families, familyNames, family, adjacent, start, hint, play,
@@ -42,21 +42,28 @@ function unselect() {
   $('fx').querySelector('.swap-arrow')?.remove()
   for (const el of tiles) el.classList.remove('hinted','selected','preview','alike')
 }
+// Keep a single transform per tile. Timer boundaries may arrive a display
+// frame before WAAPI finishes a swap, especially on a busy mobile device.
+const motion=[]
+function animatePiece(i,frames,timing){
+  motion[i]?.cancel()
+  motion[i]=piece(i).animate(frames,timing)
+}
 function movePiece(i, from, time) {
   if (reduced.matches || from === i) return
   const x = ((from%N+N)%N - i%N) * 100
   const y = (Math.floor(from/N)-Math.floor(i/N))*100
   const keys = [{transform:`translate(${x}%,${y}%)`},{transform:'none'}]
   if(y<0 && time>100){
-    const lag=(i%N)*2
-    piece(i).animate([
+    const travel=.72+(i%N)*.007
+    animatePiece(i,[
       {...keys[0],easing:'cubic-bezier(.34,.06,.75,.54)'},
-      {transform:'translateY(2%) scale(1.02,.97)',offset:.74,easing:'ease-out'},
+      {transform:'translateY(2%) scale(1.02,.97)',offset:travel,easing:'ease-out'},
       {transform:'translateY(-1%) scale(.99,1.01)',offset:.89,easing:'ease-in'},keys[1]],
-      {delay:lag,duration:time-lag,fill:'backwards'})
+      {duration:time})
     return
   }
-  piece(i).animate(keys, {
+  animatePiece(i,keys, {
     duration:time, easing:'cubic-bezier(.2,.66,.26,1.12)'
   })
 }
@@ -166,9 +173,9 @@ const chips = familyNames.map(f=>{
 function paint(s) {
   s.board.forEach((key,i)=>{
     const tile = tiles[i]
-    const f=family(key,s)
     const fire=s.embers.includes(i)
     if (tile.dataset.type === key && tile.dataset.exhibit===String(s.exhibit) && tile.dataset.fire===String(fire)) return
+    const f=family(key,s)
     tile.dataset.fire=String(fire)
     tile.dataset.exhibit=s.exhibit
     tile.dataset.type = key
@@ -183,29 +190,35 @@ function paint(s) {
   })
 }
 
+function setText(node,value){
+  if(node.textContent!==value)node.textContent=value
+}
 function hud(s) {
   hearth.render(s)
-  $('album').textContent=s.inscribed.length?s.inscribed.length+'/60':''
-  $('stage').innerHTML = `<span>第</span><b>${s.stage}</b><span>关</span>`
-  $('tour').textContent=exhibitOf(s).title
+  setText($('album'),s.inscribed.length?s.inscribed.length+'/60':'')
+  setText($('stage').querySelector('b'),String(s.stage))
+  setText($('tour'),exhibitOf(s).title)
   $('stage').title=$('tour').title='选择主题展 · '+exhibitOf(s).title
   $('stage').setAttribute('aria-label','第 '+s.stage+' 关，选择主题展')
-  $('score').textContent = fmt(s.score)
+  setText($('score'),fmt(s.score))
   $('score').classList.toggle('long',s.score>=1000000)
-  $('target').textContent = fmt(s.target)
+  setText($('target'),fmt(s.target))
   $('target').classList.toggle('long',s.target>=100000)
   $('fill').classList.toggle('started',s.score>s.floor)
-  $('fill').style.width = Math.min(100,100*(s.score-s.floor)/(s.target-s.floor))+'%'
+  $('fill').style.transform=`translateX(${Math.min(100,100*(s.score-s.floor)/(s.target-s.floor))-100}%)`
   const ready = s.charge===chargeMax
   $('bell').classList.toggle('ready',ready)
   document.querySelector('main').classList.toggle('fever',s.fever>0)
   const echo = s.fever ? s.echo : currentFamily(s)
-  $('bellTitle').textContent = s.fever ? families[echo].name+' ×2' : ready ? '敲响编钟' : '鸣钟'
-  $('bellHint').textContent = s.fever ? '还剩 '+s.fever+' 手' : ready ? '留住'+families[echo].name : '羁绊 '+s.charge+' / '+chargeMax
+  setText($('bellTitle'),s.fever ? families[echo].name+' ×2' : ready ? '敲响编钟' : '鸣钟')
+  setText($('bellHint'),s.fever ? '还剩 '+s.fever+' 手' : ready ? '留住'+families[echo].name : '羁绊 '+s.charge+' / '+chargeMax)
   $('bell').title=$('bellHint').textContent
   $('bell').setAttribute('aria-label',$('bellTitle').textContent+'，'+$('bell').title)
-  $('charge').innerHTML = Array.from({length:s.fever ? Math.max(bellHands,s.fever) : chargeMax},(_,i)=>i<(s.fever||s.charge)?'<i class="on"></i>':'<i></i>').join('')
-  $('balance').textContent = s.stars||''
+  const charge=$('charge')
+  const count=s.fever?Math.max(bellHands,s.fever):chargeMax
+  if(charge.childElementCount!==count)charge.innerHTML='<i></i>'.repeat(count)
+  for(let i=0;i<count;i++)charge.children[i].classList.toggle('on',i<(s.fever||s.charge))
+  setText($('balance'),String(s.stars||''))
   $('forge').classList.toggle('available',affordable(s))
   chips.forEach((chip,i)=>{
     const f = familyNames[i]
@@ -214,9 +227,9 @@ function hud(s) {
     const casting=s.fever && s.echo===f
     chip.classList.toggle('echo',!!casting)
     const {label,keys,lesson}=groupFor(s,f)
-    chip.querySelector('.plate span').textContent=label
+    setText(chip.querySelector('.plate span'),label)
     const other=s.last[f]?.length===1 && keys.find(k=>k!==s.last[f][0])
-    chip.querySelector('small').textContent=casting?'回响':other?'接'+other:lit?'再消':keys.join('·')
+    setText(chip.querySelector('small'),casting?'回响':other?'接'+other:lit?'再消':keys.join('·'))
     chip.querySelector('small').classList.toggle('long',!lit && keys.join('').length>2)
     chip.title=gods[f]+' · '+keys.join('、')+'，'+lesson+(lit?'下一手触发':'连续两手触发')+titleFor(f)+'，点此找'+label
     chip.setAttribute('aria-label',label+' '+chip.title)
@@ -238,7 +251,8 @@ function cue() {
 }
 function say(text='',ms=0) {
   clearTimeout(timer)
-  $('message').innerHTML = text || cue()
+  const next=text||cue()
+  if($('message').innerHTML!==next)$('message').innerHTML=next
   if (ms) timer=setTimeout(()=>say(),ms)
 }
 function announce(text,cls='',score='') {
@@ -259,34 +273,33 @@ const gesture={
   兵器:['translateY(4%) scale(.94)','translateY(8%) scale(1.17)'],
   食器:['translateY(5%) scale(.96)','translateY(-4%) scale(1.09)']
 }
-function moveIdol(chip,casting){
+function moveIdol(chip){
   const bust=chip.querySelector('.idol')
   bust.getAnimations().forEach(a=>a.cancel())
   const [draw,strike]=gesture[chip.dataset.group]
-  const frames=casting ? [
+  const frames=[
     {transform:'none'}, {transform:draw,offset:.15},
-    {transform:strike,offset:.32,filter:'brightness(1.38)'},
+    {transform:strike,offset:.32,opacity:1},
     {transform:'translateY(1%) scale(.98)',offset:.69},{transform:'none'}
-  ] : [{transform:'none'},{transform:'translateY(-3%) scale(1.05)'},{transform:'none'}]
-  bust.animate(frames,{duration:casting?610:340,delay:casting?0:254,easing:'ease-out'})
+  ]
+  bust.animate(frames,{duration:610,easing:'ease-out'})
 }
 function pop(frame,depth) {
   const {bonds,cleared,points} = frame
   const duration = animated() && bonds.length ? 264 : depth===1 ? 160 : 132
   if(animated()){
+    // The travelling spark lights the eyes on a first match. Only an actual
+    // cast needs an additional animated layer for the guardian's movement.
     if(depth===1) for(const chip of chips){
-      const casting=bonds.find(b=>b.group===chip.dataset.group)
-      const awakening=frame.after.last[chip.dataset.group]
-      if(!casting && !awakening) continue
-      moveIdol(chip,casting)
+      if(bonds.some(b=>b.group===chip.dataset.group))moveIdol(chip)
     }
     if(bonds.length || depth>1) wind.gust(bonds,depth)
   }
   fx.clear(frame,depth)
   sfx.clear(frame,depth)
   if (!reduced.matches) for (const i of cleared) {
-    piece(i).animate(animated() ? [
-      {transform:'scale(1)'}, {transform:'scale(1.1)',filter:'brightness(1.32)',offset:.31},
+    animatePiece(i,animated() ? [
+      {transform:'scale(1)'}, {transform:'scale(1.1)',opacity:1,offset:.31},
       {transform:'scale(.25)',opacity:0}
     ] : [{opacity:1},{opacity:0}],{duration,fill:'forwards'})
   }
@@ -297,7 +310,7 @@ function pop(frame,depth) {
   const cls = bonds.length ? families[bonds[0].group].color : ''
   if (title) {
     announce(title+(names.length===1 && bonds.some(b=>b.pair)?'合璧':''),cls,points)
-  } else {
+  } else if(!animated()) {
     const center = [...cleared][Math.floor(cleared.size/2)]
     const node = flash('gain',[{opacity:1,transform:'translateY(8px)'},{opacity:1,offset:.6},{opacity:0,transform:'translateY(-22px)'}],460)
     node.textContent = '+'+fmt(points)
@@ -314,10 +327,10 @@ async function replay(a,b,frames,wait=pause) {
   for (const [k,frame] of frames.entries()) {
     const duration=pop(frame,k+1)
     await wait(duration)
-    for (const i of frame.cleared) piece(i).getAnimations().forEach(anim=>anim.cancel())
+    for (const i of frame.cleared) motion[i]?.cancel()
     paint(frame.after)
     hud(frame.after)
-    if (animated()) $('score').animate([{transform:'scale(1.13)',color:'white'},{transform:'none'}],210)
+    if (animated() && (frame.bonds.length || k)) $('score').animate([{transform:'scale(1.13)'},{transform:'none'}],210)
     const fall = Math.max(...frame.from.map((src,i)=>(i-src)/N))
     const speed = (k===0?158:136) + Math.min(74,fall*13)
     frame.from.forEach((src,i)=>movePiece(i,src,speed))
@@ -363,8 +376,10 @@ async function attempt(a,b) {
   state = result.state
   await replay(a,b,frames)
   showBusy(false)
-  paint(state)
-  hud(state)
+  // The last drop already rendered the ordinary board, score and guardian.
+  const last=frames.at(-1).after
+  if(last.board!==state.board || last.embers!==state.embers)paint(state)
+  if(last.stage!==state.stage || last.fever!==state.fever || last.molten!==state.molten)hud(state)
   if (result.shuffle) reshuffleEffect()
   if(result.ignited) ignition()
   else if(result.gathered && state.stage===previous.stage) hearth.arm()
@@ -665,7 +680,7 @@ $('help').onclick=()=>show('怎么玩',`
   <p><b>十二主题展</b>　从酒器、乐器到车马器，共 60 种。达标换展，第十二展后循环。点关卡牌可直接换展，积分进度不变。图鉴可按用途查找，点器物能转动查看、前往对应展。</p>
   <p><b>守护神</b>　每展六种器物，两种一组。青龙冲列，白虎扫行，朱雀爆破。第一手点亮神像，连续两手主动消同类，第二手起每手触发技能。首展中，盘接盘纵消 5 格，盘接匜则合璧，冲掉整列并多得 ${pairBonus} 分。掉落和无效交换不打断羁绊。</p>
   <p><b>鸣钟</b>　触发羁绊的每一手蓄一格，满 ${chargeMax} 格可敲钟。随后 ${bellHands} 手自动触发技能，首轮消除得分翻倍。换类可叠加钟记住的基础技能。</p>
-  <p><b>配色与读音</b>　器物保留青铜原色，用底板的颜色和形状识别同名器物。点棋子看读音与用途。右上角设置中可开启棋盘器名或关闭自动朗读，图鉴内可重听。</p>
+  <p><b>配色与读音</b>　器物保留青铜原色，同色同器才能三消。底板同形的器物由同一神像守护，连续两手消除可触发羁绊。点棋子看读音与用途。右上角设置中可开启棋盘器名或关闭自动朗读，图鉴内可重听。</p>
   <p><b>换盘</b>　手动换盘、换展或进入下一关，神像连击、鸣钟和追火机会重置。已攒火种、熔金余手、强化和得分保留。若无路可走，系统自动重排，保留连击。</p>
   <p><b>强化</b>　每达标一次得一颗铜星。升级只增加羁绊得分，消除范围看搭配。点神像可找对应消法。</p>
   <p class="notice">器名录音选自 <a href="https://github.com/hugolpz/audio-cmn/" target="_blank" rel="noopener noreferrer">Audio-CMN</a>（2015），Chen Wang、Hugo Pierre Lopez。剪辑、调速和拼接后的录音沿用 <a href="/sound/credits.txt" target="_blank" rel="noopener">CC BY-SA 4.0</a>。</p>

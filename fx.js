@@ -1,5 +1,5 @@
 import {enamelOf} from './collection.js'
-import {stamp,plume} from './elements.js'
+import {stamp,plume,surface} from './elements.js'
 import {N,families,vessels} from './game.js'
 
 // All positions use grid coordinates. The rectangular phone board and the square
@@ -17,40 +17,19 @@ const out=t=>1-(1-clamp(t))**3
 const transparent='#00000000'
 const white='#fff6d4'
 
-export function createFX(canvas,grid,bell) {
+// This renderer also runs on the main thread on browsers without worker canvases.
+export function createRenderer(canvas,complete) {
   const g=canvas.getContext('2d')
-  const board=grid.parentElement
-  let active=true, animations=[], raf=0, start=0
-  let bounds,cellW,cellH,ratio
-  const hearth=document.getElementById('hearth')
-
-  function bellRect() {
-    const image=bell.getBoundingClientRect()
-    return image.width ? image : bell.parentElement.getBoundingClientRect()
-  }
-  function layout() {
-    bounds=grid.getBoundingClientRect()
-    cellW=bounds.width/N
-    cellH=bounds.height/N
-    ratio=Math.min(devicePixelRatio||1,1.75)
-    // The bell can sit to either side of the board. Include the statues
-    // and bell in the same effect space while clipping to the viewport.
-    const padding=cellW*.92
-    const r=bellRect(), nav=document.getElementById('families').getBoundingClientRect()
-    const fire=hearth.getBoundingClientRect()
-    const left=Math.ceil(bounds.left-Math.max(0,Math.min(bounds.left,r.left,nav.left,fire.left)-padding))
-    const top=Math.ceil(bounds.top-Math.max(0,Math.min(bounds.top,r.top,nav.top)-padding))
-    const right=Math.min(innerWidth-2,Math.max(bounds.right,r.right,nav.right,fire.right)+padding)
-    const bottom=Math.min(innerHeight-2,Math.max(bounds.bottom,r.bottom,nav.bottom,fire.bottom)+padding)
-    const width=Math.floor(right-bounds.left+left),height=Math.floor(bottom-bounds.top+top)
-    Object.assign(canvas.style,{left:(grid.offsetLeft-left)+'px',top:(grid.offsetTop-top)+'px',width:width+'px',height:height+'px'})
+  let animations=[], raf=0, start=0, sequence=0
+  let layout,unit
+  function resize(next){
+    layout=next
+    const {width,height,ratio,left,top}=layout
+    const {cellW,cellH}=layout
+    unit=Math.min(cellW,cellH)*ratio
     const w=Math.round(width*ratio),h=Math.round(height*ratio)
-    if(canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h}
+    if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h}
     g.setTransform(cellW*ratio,0,0,cellH*ratio,left*ratio,top*ratio)
-  }
-  function target() {
-    const r=bellRect()
-    return {x:(r.left+r.width/2-bounds.x)/cellW,y:(r.top+r.height/2-bounds.y)/cellH}
   }
   function wipe(){
     g.save()
@@ -59,37 +38,35 @@ export function createFX(canvas,grid,bell) {
     g.restore()
   }
   function stop(){
-    if(!raf && canvas.hidden)return
     cancelAnimationFrame(raf)
     raf=0
     animations=[]
     wipe()
-    canvas.hidden=true
   }
-  function enable(on) {active=on;if(!on)stop()}
-  window.addEventListener('resize',stop)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
   function draw(time) {
     wipe()
     g.globalCompositeOperation='lighter'
-    animations=animations.filter(({begin,ms,paint})=>{
-      const t=(time-begin)/ms
-      if(t>=1) return false
-      if(t>=0) paint(t)
-      return true
-    })
-    if(animations.length) raf=requestAnimationFrame(draw)
-    else {raf=0;canvas.hidden=true}
-  }
-  function begin() {
-    if(!active || document.hidden) return false
-    canvas.hidden=false
-    if(!raf) {
-      layout()
-      raf=requestAnimationFrame(draw)
+    let keep=0
+    for(const effect of animations){
+      const t=(time-effect.begin)/effect.ms
+      if(t>=1)continue
+      if(t>=0)effect.paint(t)
+      animations[keep++]=effect
     }
+    animations.length=keep
+    if(keep)raf=requestAnimationFrame(draw)
+    else {raf=0;complete(sequence)}
+  }
+  function play({id,op,args,geometry}){
+    sequence=id
+    if(op==='stop')return stop()
+    if(geometry)resize(geometry)
     start=performance.now()
-    return true
+    if(op==='clear')clear(...args)
+    if(op==='ring')ring()
+    if(op==='ignite')ignite()
+    if(op==='reward')reward()
+    if(!raf)raf=requestAnimationFrame(draw)
   }
   function animate(ms,paint,delay=0) {
     animations.push({begin:start+delay,ms,paint})
@@ -97,10 +74,10 @@ export function createFX(canvas,grid,bell) {
   // Reuse tiny radial textures rather than building a gradient per particle per tick.
   const halos=new Map()
   function glow(x,y,r,color,opacity,ry=r) {
+    if(opacity<.008 || r*unit<.4)return
     let stamp=halos.get(color)
     if(!stamp) {
-      stamp=document.createElement('canvas')
-      stamp.width=stamp.height=96
+      stamp=surface(96,96)
       const c=stamp.getContext('2d')
       const gradient=c.createRadialGradient(48,48,0,48,48,48)
       gradient.addColorStop(0,color)
@@ -108,6 +85,7 @@ export function createFX(canvas,grid,bell) {
       gradient.addColorStop(1,transparent)
       c.fillStyle=gradient
       c.fillRect(0,0,96,96)
+      if(stamp.transferToImageBitmap)stamp=stamp.transferToImageBitmap()
       halos.set(color,stamp)
     }
     g.globalAlpha=clamp(opacity)
@@ -126,19 +104,21 @@ export function createFX(canvas,grid,bell) {
     g.ellipse(x,y,r,ry,0,0,TAU)
     stroke(color,alpha,width)
   }
+  const starPath=new Path2D()
+  for(let i=0;i<8;i++){
+    const r=i%2?.19:1
+    starPath.lineTo(Math.cos(i*TAU/8)*r,Math.sin(i*TAU/8)*r*1.3)
+  }
+  starPath.closePath()
   function star(x,y,size,rotation,color,alpha) {
+    if(size*unit<.4 || alpha<.008)return
     g.save()
     g.translate(x,y)
     g.rotate(rotation)
-    g.beginPath()
-    for(let i=0;i<8;i++) {
-      const r=i%2 ? .19:1
-      g.lineTo(Math.cos(i*TAU/8)*r*size,Math.sin(i*TAU/8)*r*size*1.3)
-    }
-    g.closePath()
+    g.scale(size,size)
     g.globalAlpha=clamp(alpha)
     g.fillStyle=color
-    g.fill()
+    g.fill(starPath)
     g.restore()
   }
 
@@ -189,6 +169,7 @@ export function createFX(canvas,grid,bell) {
         const angle=p.tilt+p.spin*u, glint=Math.abs(Math.cos(angle*1.8))
         const alpha=(1-u*u)*(.36+.62*glint)
         const length=p.size*(1-u*.65)
+        if(length*unit<.36)continue
         const dx=length*Math.cos(angle),dy=length*Math.sin(angle)
         g.globalAlpha=alpha
         g.fillStyle=p.tint
@@ -306,12 +287,12 @@ export function createFX(canvas,grid,bell) {
   }
 
   // Work in the local coordinates of the statue so the gesture fits small screens.
-  function crest(idol,r,kind){
+  function crest(idol,kind){
     animate(560,t=>{
       const lift=out(t*1.73), power=Math.sin(Math.PI*t)**.86
       g.save()
       g.translate(idol.x,idol.y)
-      g.scale(r.width/cellW,r.height/cellH)
+      g.scale(idol.width,idol.height)
       for(const sign of [-1,1]){
         g.save()
         g.scale(sign,1)
@@ -352,14 +333,11 @@ export function createFX(canvas,grid,bell) {
   // The first successful hand carries a spark back to the idol. On a bond
   // the direction reverses so the player can see exactly who cast the skill.
   function invoke(group,at,casting) {
-    const element=document.querySelector(`[data-group="${group}"] .idol`)
-    const r=element.getBoundingClientRect()
-    const eye=element.querySelector('i').getBoundingClientRect()
-    const idol={x:(r.left+.5*r.width-bounds.left)/cellW,y:(eye.top+.5*eye.height-bounds.top)/cellH}
+    const idol=layout.idols[group]
     const kind=families[group].color
     const color=colors[kind]
     const from=casting?idol:at,to=casting?at:idol
-    if(casting)crest(idol,r,kind)
+    if(casting)crest(idol,kind)
     const flight=casting?175:314
     const trail=(p,k)=>{
       const u=clamp(p), f=Math.sin(u*Math.PI)
@@ -389,7 +367,7 @@ export function createFX(canvas,grid,bell) {
       const strength=(1-t)**1.3
       glow(idol.x,idol.y,1.38,color,.22*strength)
       glow(idol.x,idol.y,1.44,color,.69*strength,.054)
-      const sep=(r.left+r.width/2-eye.left-eye.width/2)/cellW
+      const sep=idol.eye
       for(const d of [-sep,sep]){
         glow(idol.x+d,idol.y,.23,color,strength)
         star(idol.x+d,idol.y,.119,0,white,strength)
@@ -431,6 +409,7 @@ export function createFX(canvas,grid,bell) {
         const x=p.x*length+p.wind*out(u)*1.37
         const y=p.y*(.31+out(u)*1.46)+u*u*.81
         const r=p.radius*(1-u)
+        if(r*unit<.22)continue
         g.fillStyle=p.spin>12?'#713307':p.spin>6?'#ffc159':'#fff4c1'
         g.globalAlpha=(1-u)*(.7+.27*Math.sin(u*27+p.spin))
         g.fillRect(x,y,r*(2+6*p.wind),r*1.34)
@@ -452,7 +431,30 @@ export function createFX(canvas,grid,bell) {
     })
   }
 
+  // A droplet is only a few pixels across. Precompose its rim, glint
+  // and halo once instead of stroking a new ellipse per droplet per frame.
+  let droplet
+  function spray(){
+    const tile=surface(40,40)
+    const ctx=tile.getContext('2d')
+    const gradient=ctx.createRadialGradient(20,20,0,20,20,20)
+    gradient.addColorStop(0,'#2ecfffbb')
+    gradient.addColorStop(1,transparent)
+    ctx.fillStyle=gradient
+    ctx.fillRect(0,0,40,40)
+    ctx.strokeStyle='#76dfff'
+    ctx.lineWidth=3.5
+    ctx.beginPath()
+    ctx.ellipse(20,20,9,12,0,0,TAU)
+    ctx.stroke()
+    ctx.fillStyle='#fbffff'
+    ctx.beginPath()
+    ctx.arc(17,16,4,0,TAU)
+    ctx.fill()
+    return tile.transferToImageBitmap?tile.transferToImageBitmap():tile
+  }
   function torrent(from,line){
+    droplet??=spray()
     const n=line.length
     const drops=Array.from({length:n*19},()=>({
       y:random()*n,dx:between(-.98,.98),dy:between(-.69,.25),
@@ -479,9 +481,10 @@ export function createFX(canvas,grid,bell) {
         const u=(t-.112*d.y/n)/d.life
         if(u<0 || u>1)continue
         const x=from.x+d.dx*(.28+.91*out(u)),y=from.y-.48+d.y+d.dy*u+1.36*u*u
-        glow(x,y,d.r*2,'#2ecfff',.63*(1-u))
-        circle(x,y,d.r*(1-u),'#76dfff',1-u,.012,d.r*1.22)
-        glow(x-.008,y-.011,d.r*.82,'#fbffff',1-u)
+        const r=d.r*(2-.8*u)
+        if(r*unit<.5)continue
+        g.globalAlpha=1-u
+        g.drawImage(droplet,x-r,y-r,r*2,r*2)
       }
     })
   }
@@ -523,7 +526,7 @@ export function createFX(canvas,grid,bell) {
   }
 
   function collect(p) {
-    const end=target()
+    const end=layout.bell
     const arc=between(-1.2,1.2)
     const xy=t=>({x:p.x+(end.x-p.x)*t+Math.sin(t*Math.PI)*arc,
       y:p.y+(end.y-p.y)*t*t-Math.sin(t*Math.PI)*1.18})
@@ -586,8 +589,7 @@ export function createFX(canvas,grid,bell) {
     }
   }
   function flyEmber(i,n){
-    const r=hearth.getBoundingClientRect()
-    const end={x:(r.left+r.width*.43-bounds.left)/cellW,y:(r.top+r.height*.5-bounds.top)/cellH}
+    const end=layout.hearth
     const p=point(i),side=p.x<N/2?1:-1
     const path=t=>({
       x:p.x+.27+(end.x-p.x-.27)*t+side*Math.sin(Math.PI*t)*(.57+.12*n),
@@ -609,7 +611,6 @@ export function createFX(canvas,grid,bell) {
 
   // The heat runs up both edges, leaving the next move visible in the middle.
   function ignite(){
-    if(!begin())return
     // Keep the freshly refilled board readable during the three molten hands.
     for(const side of [0,N]){
       animate(860,t=>{
@@ -629,8 +630,31 @@ export function createFX(canvas,grid,bell) {
     }
   }
 
+  // Rasterize the score once, then move it with the particles instead of
+  // inserting and removing a separate animated DOM layer over the grid.
+  function gain({x,y},points){
+    const badge=surface(168,52)
+    const ctx=badge.getContext('2d')
+    ctx.font='800 34px system-ui, sans-serif'
+    ctx.textAlign='center'
+    ctx.lineWidth=5
+    ctx.lineJoin='round'
+    ctx.strokeStyle='#281709'
+    ctx.fillStyle='#ffea91'
+    const text='+'+points.toLocaleString('en-US')
+    ctx.strokeText(text,84,38,158)
+    ctx.fillText(text,84,38,158)
+    const img=badge.transferToImageBitmap?badge.transferToImageBitmap():badge
+    animate(460,t=>{
+      g.save()
+      g.globalCompositeOperation='source-over'
+      g.globalAlpha=clamp(2.5*(1-t))
+      g.drawImage(img,x-.84,y-.21-out(t)*.51,1.68,.52)
+      g.restore()
+    })
+  }
+
   function clear(frame,depth) {
-    if(!begin()) return
     const {bonds,rays,bursts,cleared,before}=frame
     const hits=[...cleared]
     const strong=bonds.length || rays.length || bursts.length || hits.length>=5
@@ -665,25 +689,20 @@ export function createFX(canvas,grid,bell) {
     }
     if (bonds.some(b=>b.pair)) seal(origin,1.74,colors.gold,43)
     if(frame.after.charge>before.charge) collect(origin)
-    if(strong) {
-      const amplitude=bonds.length>1 || bursts.length ? 2.3 : 1.2
-      board.animate([0,-1,.8,-.38,0].map(n=>({transform:'translate('+n*amplitude+'px,'+(Math.abs(n)*amplitude*.53)+'px)'})),{duration:188})
-    }
+    if(!bonds.length && depth===1 && !frame.label)gain(origin,frame.points)
   }
   function ring() {
-    if(!begin())return
-    const p=target(),center={x:N/2,y:N/2}
+    const p=layout.bell,center={x:N/2,y:N/2}
     seal(p,2.35,colors.gold)
     bolt(p,center,colors.gold,36,278)
     seal(center,3.39,colors.gold,86)
     sparks(center,colors.gold,68,2.75,90)
   }
   function reward(){
-    if(!begin())return
     const p={x:N/2,y:N/2}
     seal(p,3.16,colors.gold)
     sparks(p,colors.gold,66,2.8)
     sparks(p,colors.blade,28,2.1,68)
   }
-  return {clear,ring,reward,ignite,enable,stop}
+  return play
 }

@@ -61,12 +61,34 @@ function swap(board, a, b) {
   return next
 }
 
-// Hints and actual swaps use the same legal move test.
+// A legal swap completes at least one three-cell window at a landing cell.
+// Cache the other two positions of each window, including both board edges.
+const partners=cells.map(()=>[])
+for(const line of axes){
+  for(let i=2;i<N;i++){
+    const a=line[i-2], b=line[i-1], c=line[i]
+    partners[a].push(b,c)
+    partners[b].push(a,c)
+    partners[c].push(a,b)
+  }
+}
+function completes(board,from,to){
+  const other=partners[to],key=board[from]
+  for(let i=0;i<other.length;i+=2){
+    const a=other[i],b=other[i+1]
+    // The source square no longer contains this bronze after the swap.
+    if(a!==from && b!==from && board[a]===key && board[b]===key)return true
+  }
+  return false
+}
+const legal=(board,a,b)=>board[a]!==board[b] && (completes(board,a,b)||completes(board,b,a))
+const hasMove=board=>pairs.some(([a,b])=>legal(board,a,b))
+
+// Allocate the swapped board and collect full runs only for legal moves.
 function exchange(board,a,b) {
-  if(!adjacent(a,b) || board[a]===board[b])return
+  if(!adjacent(a,b) || !legal(board,a,b))return
   const next=swap(board,a,b)
-  const runs=matches(next)
-  if(runs.some(run=>run.hit.includes(a) || run.hit.includes(b)))return {board:next,runs}
+  return {board:next,runs:matches(next)}
 }
 
 export function options(board) {
@@ -321,7 +343,7 @@ export function play(state,a,b,quick=false) {
     const index=((state.exhibit ?? 0)+gained)%exhibits.length
     current=dealBoard(switchExhibit(current,index))
   }
-  const shuffle = !gained && !options(current.board).length
+  const shuffle = !gained && !hasMove(current.board)
   if (shuffle) current = dealBoard(current)
   current=kindle(current)
   const minted=current.inscribed.slice(state.inscribed.length)
@@ -346,5 +368,5 @@ export function validSave(s) {
     s.last && (!s.charge || currentFamily(s)) &&
     Object.keys(s.last).every(f=>familyNames.includes(f) && Array.isArray(s.last[f]) && s.last[f].length &&
       s.last[f].every(k=>groupFor(s,f).keys.includes(k))) &&
-    familyNames.every(f=>count(s.levels?.[f])) && !matches(s.board).length && options(s.board).length>0
+    familyNames.every(f=>count(s.levels?.[f])) && !matches(s.board).length && hasMove(s.board)
 }

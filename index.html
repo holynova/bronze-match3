@@ -33,7 +33,7 @@
   <div id="sanctuary" aria-hidden="true">
     <img class="brazier west" alt="" src="/relic/brazier.webp">
     <img class="brazier east" alt="" src="/relic/brazier.webp">
-    <canvas id="wind"></canvas>
+    <div id="wind" hidden><canvas class="drift"></canvas></div>
   </div>
   <header>
     <h1><img src="/relic/title.webp" alt="青铜三消"></h1>
@@ -47,7 +47,7 @@
   <main>
     <section class="hud" aria-label="分数与鸣钟">
       <div class="ledger">
-        <button id="stage" aria-haspopup="dialog"></button>
+        <button id="stage" aria-haspopup="dialog"><span>第</span><b></b><span>关</span></button>
         <div class="scoreboard">
           <div class="stats"><button id="tour" aria-haspopup="dialog"></button><span>目标 <b id="target"></b></span></div>
           <strong id="score" aria-label="得分"></strong>
@@ -95,7 +95,7 @@
       </div>
       <aside class="release">
         <a href="https://github.com/holynova/bronze-match3" rel="noopener noreferrer" target="_blank" data-umami-event="repo_open">GitHub</a>
-        <span>青铜三消 · v0.8.0</span>
+        <span>青铜三消 · v0.9.0</span>
       </aside>
     </section>
     <div id="sheet"></div>

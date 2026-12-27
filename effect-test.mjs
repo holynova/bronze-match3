@@ -15,6 +15,10 @@ try {
   await mkdir(out,{recursive:true})
   browser=await (safari?webkit:chromium).launch(safari || process.argv.includes('--chromium') ? {} : {channel:'chrome'})
   const page=await browser.newPage({viewport:{width:539,height:963},hasTouch:true,isMobile:true,reducedMotion:'no-preference'})
+  // Local rendering tests should not depend on the analytics CDN on reload.
+  const offlineAnalytics=page=>page.route('https://cloud.umami.is/**',route=>
+    route.fulfill({contentType:'text/javascript',body:''}))
+  await offlineAnalytics(page)
   page.setDefaultTimeout(4200)
   const errors=[], loaded=new Set()
   page.on('pageerror',e=>errors.push(e.message))
@@ -25,6 +29,14 @@ try {
   const url=server.resolvedUrls.local[0].replace(/\/$/,'')
   // Observe the real Web Audio nodes without replacing playback or decoding.
   await page.addInitScript(()=>{
+    if(HTMLCanvasElement.prototype.transferControlToOffscreen){
+      const transfer=HTMLCanvasElement.prototype.transferControlToOffscreen
+      HTMLCanvasElement.prototype.transferControlToOffscreen=function(...args){
+        const canvas=transfer.apply(this,args)
+        if(this.id==='sparks')window.fxTransferred=true
+        return canvas
+      }
+    }
     window.samples=[]
     window.names=[]
     window.decoded=0
@@ -62,7 +74,12 @@ try {
     await page.waitForSelector('#sparks:not([hidden])')
     await page.waitForFunction(()=>{
       const c=document.getElementById('sparks')
-      const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+      // Transferred canvases cannot be bound to a second rendering context.
+      const sample=document.createElement('canvas')
+      sample.width=sample.height=120
+      const ctx=sample.getContext('2d')
+      ctx.drawImage(c,0,0,120,120)
+      const pixels=ctx.getImageData(0,0,120,120).data
       for(let j=3;j<pixels.length;j+=64) if(pixels[j]>50) return true
       return false
     })
@@ -80,11 +97,13 @@ try {
   assert.equal(await page.locator('.idol img').count(),3)
   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/spin/'))),false)
   await page.waitForFunction(()=>{
-    const c=document.getElementById('wind')
+    const c=document.querySelector('#wind canvas')
+    if(!c.width||!c.height)return false
     const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data
     for(let j=3;j<rgba.length;j+=112) if(rgba[j]>100)return true
     return false
   })
+  if(!safari)await page.waitForFunction(()=>window.fxTransferred)
   await photo('portrait')
   for(const [name,a,b,last,samples] of [
     ['jade',24,25,{},[.32]],
@@ -292,11 +311,16 @@ try {
     const colors=await page.locator('.piece').evaluateAll(p=>new Set(p.map(t=>getComputedStyle(t,'::before').backgroundImage)).size)
     assert.equal(colors,6)
     const inlays=await page.locator('.piece').evaluateAll(nodes=>nodes.map(el=>({
-      backing:getComputedStyle(el,'::before').backgroundImage,
+      enamel:el.dataset.enamel,
+      shape:getComputedStyle(el,'::before').borderRadius,
       finish:getComputedStyle(el.querySelector('img')).filter,src:el.querySelector('img').getAttribute('src')
     })))
+    const outlines=exhibit.groups.map(({keys})=>new Set(
+      inlays.filter((_,i)=>keys.includes(saved.game.board[i])).map(item=>item.shape)))
+    assert(outlines.every(shapes=>shapes.size===1))
+    assert.equal(new Set(outlines.map(shapes=>[...shapes][0])).size,3)
     for(const [i,item] of inlays.entries()){
-      assert.ok(item.backing.endsWith('plaque-'+enamelOf[saved.game.board[i]]+'.svg")'))
+      assert.equal(item.enamel,enamelOf[saved.game.board[i]])
       assert.equal(item.src,'/relic/'+vessels[saved.game.board[i]][3])
       assert.doesNotMatch(item.finish,/hue-rotate|sepia|grayscale/)
     }
@@ -361,6 +385,37 @@ try {
   }
   assert.deepEqual(errors,[])
   console.log('Audio, canvas, toggles, motion preferences, collection and responsive layout OK')
+  await page.close()
+
+  // A device without transferable canvas support should still draw the effects
+  // and be able to cancel them without affecting the saved board.
+  const fallback=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  await offlineAnalytics(fallback)
+  fallback.setDefaultTimeout(4600)
+  fallback.on('pageerror',e=>errors.push(e.message))
+  await fallback.addInitScript(()=>{
+    HTMLCanvasElement.prototype.transferControlToOffscreen=undefined
+    window.OffscreenCanvas=undefined
+  })
+  await fallback.goto(url)
+  const progress=()=>fallback.evaluate(key=>JSON.parse(localStorage.getItem(key)).game,saveKey)
+  const original=await progress()
+  await fallback.tap('#theater')
+  await fallback.waitForSelector('#sparks:not([hidden])')
+  await fallback.waitForFunction(()=>{
+    const c=document.querySelector('#sparks')
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+    for(let j=3;j<pixels.length;j+=128)if(pixels[j]>50)return true
+    return false
+  })
+  await fallback.tap('#skip')
+  await fallback.waitForSelector('#grid[aria-busy=false]')
+  assert.deepEqual(await progress(),original)
+  await fallback.tap('#preferences')
+  await fallback.tap('#effects')
+  await fallback.waitForSelector('#sparks[hidden]',{state:'attached'})
+  assert.deepEqual(errors,[])
+  console.log('Local renderer and demo cancellation OK')
 } finally {
   await browser?.close()
   await server.close()

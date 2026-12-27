@@ -1,10 +1,10 @@
 # Bronze Match 3 · 青铜三消
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.8.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.9.0
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
-[Play the public build v0.3.1](https://bronze-match3.xiaosang.cc/) · [Try the public demo](https://bronze-match3.xiaosang.cc/?demo=fx)
+[Play the public build](https://bronze-match3.xiaosang.cc/) · [Try the public demo](https://bronze-match3.xiaosang.cc/?demo=fx)
 
 ![Six bronze pieces on shaped backings in the first exhibition](assets/screenshot.png)
 
@@ -31,7 +31,7 @@ The guide covers sixty bronzes and fittings in eight categories. Filter by water
 
 ## Recognize each bronze
 
-Every bronze keeps its green patina on the board and in the guide. The first exhibition uses a blue circle for 盘, a jade square for 匜, a red shield for 戈, a violet diamond for 剑, an amber hexagon for 豆 and a silver rosette for 鼎. A piece keeps its backing across exhibitions. Older saves use the new artwork and retain the current board and progress.
+Every bronze keeps its green patina on the board and in the guide. Match three identical bronzes by color. Shape shows which guardian will respond. The Azure Dragon uses circles, the White Tiger uses rounded diamonds and the Vermilion Bird uses rounded squares. Match the same shape on two consecutive moves to activate a bond. Each bronze keeps its color across exhibitions, and its shape follows its guardian. Older saves retain the current board and progress.
 
 Select a piece to read its name, pinyin and purpose. Open the settings at the top right and turn on **在棋盘上显示器名** to label all pieces.
 
@@ -82,6 +82,8 @@ pnpm dev
 
 Open the address Vite prints. Append `?tour=1` for the exhibition picker, or add `?demo=fx` and tap **播放演示** for a nine-second preview of the guardians, Molten Gold and the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
 
+After building, run `node tools/performance.mjs dist 3` to measure idle time, a match and the guardian demo on a seeded board. The `cpu` field reports Chromium page main-thread time in milliseconds, excluding worker and GPU work. Append `both processes` to also measure CPU time across browser processes. Run `node tools/performance.mjs dist 1 both frames` separately to sample animation callback intervals while effects play. Compare builds sequentially on the same machine.
+
 ## Data and artwork
 
 Progress, name labels, speech, effects and sound preferences stay in this browser for this site. Local and public games have separate saves. Reloading preserves embers, remaining Molten Gold moves and stamps. The four-second bonus window expires when you reload. The public site uses Umami for usage statistics. Blender Cycles renders sixty models in each finish, with a still and twenty turntable frames per object. The guardians, scenery, border and new lettering were made with built-in OpenAI image generation. Sound provided six effects. Web Audio adds drum hits and a sweep of wind to each cast. The game uses system fonts. The code has no specified open-source license.
@@ -101,4 +103,4 @@ node tools/sprites.mjs
 node tools/elements.mjs
 ```
 
-The scenes and transparent PNGs go into `../atelier/exhibition/bronze/` and `../atelier/exhibition/gold/`. Use `--finish props` without `--spin` to render the separate props. Blender skips existing PNGs. For a fresh render, add the same `--out DIR` to each Blender invocation after the argument separator, then run `node tools/sprites.mjs DIR`. Without the original paintings, the packer keeps the included guardians, border and scenery. The last command bakes animated flame, foam and dust textures. Run `node tools/plaques.mjs` to rebuild the six SVG backings separately.
+The scenes and transparent PNGs go into `../atelier/exhibition/bronze/` and `../atelier/exhibition/gold/`. Use `--finish props` without `--spin` to render the separate props. Blender skips existing PNGs. For a fresh render, add the same `--out DIR` to each Blender invocation after the argument separator, then run `node tools/sprites.mjs DIR`. Without the original paintings, the packer keeps the included guardians, border and scenery. The last command bakes animated flame, foam and dust textures. The three backing shapes are drawn in `style.css`.

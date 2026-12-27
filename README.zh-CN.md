@@ -1,10 +1,10 @@
 # 青铜三消
 
-[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.8.0
+[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.9.0
 
 在「钟鼓齐鸣」先消一组钟，再消一组铜鼓。两件乐器先后奏响，白虎就会横扫一行。点关卡牌或展名，可随时换到另一个主题展。
 
-[公开版 v0.3.1](https://bronze-match3.xiaosang.cc/) · [观看公开版演示](https://bronze-match3.xiaosang.cc/?demo=fx)
+[公开版](https://bronze-match3.xiaosang.cc/) · [观看公开版演示](https://bronze-match3.xiaosang.cc/?demo=fx)
 
 ![开席沃盥展中的六种青铜器与彩色底板](assets/screenshot.png)
 
@@ -48,7 +48,7 @@
 
 ## 认器形，看底板
 
-棋盘和图鉴中的器物都保留铜绿。开席沃盥展里，盘配蓝色圆形，匜配碧绿方形，戈配朱红盾形，剑配紫色菱形，豆配琥珀六角形，鼎配银灰花形。同一件器物换展后仍用原来的底板。旧存档会保留棋局与进度，统一使用这套底板。
+棋盘和图鉴中的器物都保留铜绿。每展有六种底色，三消要找同色同名的器物。圆形属于青龙，圆角菱形属于白虎，圆角方形属于朱雀。连续两手主动消除相同形状的棋子，就能触发羁绊。同一件器物换展后底色不变，形状跟随当前神明。旧存档保留棋局与进度。
 
 点一下棋子，棋盘下方就会出现器名、拼音和用途。想在每枚棋子上都看到器名，可以打开右上角设置里的「在棋盘上显示器名」。
 
@@ -97,6 +97,8 @@ pnpm dev
 
 打开 Vite 输出的地址。在地址后加 `?tour=1` 直接打开选展页，或加 `?demo=fx`，点「播放演示」可看约九秒的三神出招、熔金和鸣钟合击。`pnpm test` 验证规则，`pnpm run balance` 模拟节奏。安装 Chrome 后先运行 `pnpm build`，再执行 `pnpm run playtest` 和 `pnpm run test:fx`。两条测试命令均可加 `--webkit` 使用 Playwright WebKit，或加 `--chromium` 使用 Playwright Chromium。
 
+构建后，运行 `node tools/performance.mjs dist 3`，用固定棋局分别测量静置、普通消除和三神演示。`cpu` 是 Chromium 页面主线程累计耗时（毫秒），不含绘图工作线程和 GPU。加上 `both processes` 参数可同时测量浏览器各进程的合计 CPU 耗时。另用 `node tools/performance.mjs dist 1 both frames` 采样特效期间的动画帧回调间隔。对比版本时请在同一台机器上依次运行。
+
 ## 存档与素材
 
 进度、器名显示、朗读、特效和音效设置保存在当前浏览器，正式站与本地试玩各自存档。刷新后火种、熔金余下手数和铭印都保留，4 秒追火机会随页面关闭结束。正式站使用 Umami 统计访问。器物和道具由 Blender 建模，Cycles 分别渲染两套器物材质，每套包含 60 张主图和 1,200 帧旋转图。纹饰按游戏画面简化。神像、场景、边框和新版题字由内置 OpenAI 图像生成工具制作。沿用 Sound 制作的六段音效，Web Audio 合成出招风声和鼓点。文字使用系统字体。项目代码尚未指定开源许可证。
@@ -116,4 +118,4 @@ node tools/sprites.mjs
 node tools/elements.mjs
 ```
 
-两个工程和透明 PNG 分别写入 `../atelier/exhibition/bronze/` 和 `../atelier/exhibition/gold/`。可选的 `--finish props` 用于单独渲染道具，无需 `--spin`。脚本会跳过已有 PNG。重渲染时请给每条 Blender 命令加上相同的 `--out 新目录`，再用 `node tools/sprites.mjs 新目录` 打包。没有原画时会保留仓库内的神像、边框和场景。`tools/elements.mjs` 用程序生成火焰、水花与沙尘图集。运行 `node tools/plaques.mjs` 可单独重建六种 SVG 底板。
+两个工程和透明 PNG 分别写入 `../atelier/exhibition/bronze/` 和 `../atelier/exhibition/gold/`。可选的 `--finish props` 用于单独渲染道具，无需 `--spin`。脚本会跳过已有 PNG。重渲染时请给每条 Blender 命令加上相同的 `--out 新目录`，再用 `node tools/sprites.mjs 新目录` 打包。没有原画时会保留仓库内的神像、边框和场景。`tools/elements.mjs` 用程序生成火焰、水花与沙尘图集。三种底板由 `style.css` 绘制。

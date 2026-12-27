@@ -41,13 +41,16 @@ export function createHearth(button){
   function render(s){
     const hot=s.molten>0
     const n=hot?s.molten:Math.min(heatMax,s.heat)
-    label.textContent=hot?'熔金':'火种'
+    const title=hot?'熔金':'火种'
+    const value=hot?'余 '+n+' 手':n+' / '+heatMax
+    if(label.textContent===title && count.textContent===value)return
+    label.textContent=title
     for(const [i,el] of sockets.entries()){
       el.hidden=hot && i>=moltenHands
       el.classList.toggle('on',i<n)
     }
     document.querySelector('main').classList.toggle('molten',hot)
-    count.textContent=hot?'余 '+n+' 手':n+' / '+heatMax
+    count.textContent=value
     advice.textContent=hot?'每枚 15 分':'找火 ›'
     button.title=hot?'每枚 15 分，主动三消即可留铭。点击找高分走法':
       '消带火种的器物，集满五颗进入熔金。点此找火种'
