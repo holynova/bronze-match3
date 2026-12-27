@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
-import { options, restore, validSave, chargeMax, bellHands, firstTarget } from './game.js'
+import { hint, options, restore, validSave, chargeMax, bellHands, firstTarget } from './game.js'
 
 const safari = process.argv.includes('--webkit')
 const out = safari ? '.playtest/webkit' : '.playtest'
@@ -24,6 +24,7 @@ try {
       let seed=8
       Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
     })
+    await page.route('https://cloud.umami.is/**',r=>r.fulfill({contentType:'text/javascript',body:''}))
     await page.goto(url)
     const press = s => touch ? page.tap(s) : page.click(s)
     const cell = i => '[data-cell="'+i+'"]'
@@ -96,6 +97,21 @@ try {
     assert.equal(await page.locator('h1 img').getAttribute('alt'),'青铜三消')
     assert.equal(await page.getAttribute('#voice','aria-pressed'),'true')
     await picture('game')
+    const arrows=()=>page.locator('.hinted').evaluateAll(list=>list.map(e=>+e.dataset.cell))
+    await press('#message [data-guide]')
+    assert.match(await read('.example'),/消三个盘，点亮青龙/)
+    await picture('guardian')
+    await press('[data-example=食器]')
+    assert.deepEqual(await page.locator('.result .pattern').evaluateAll(svgs=>
+      svgs.map(svg=>svg.querySelectorAll('rect[opacity="1"]').length)),[5,9])
+    await press('[data-example=兵器]')
+    assert.match(await read('.example'),/改消三个剑/)
+    assert.match(await read('.example'),/清整行/)
+    await press('[data-find=兵器]')
+    const opening=hint(s,'兵器',false,'戈')
+    assert.deepEqual(await arrows(),[opening.a,opening.b])
+    assert.match(await read('#message'),/点亮白虎/)
+    assert.deepEqual(await verify(),s)
     await press(cell(0))
     await toggleLabels(true)
     assert.equal(await page.locator('.tile.selected').getAttribute('data-cell'),'0')
@@ -114,7 +130,8 @@ try {
     await page.waitForSelector('.turn canvas:not([hidden])')
     await press('.locations [data-exhibit="1"]')
     assert.equal(await read('#tour'),'钟鼓齐鸣')
-    assert.equal(await read('.blade .plate span'),'乐器')
+    assert.equal(await page.textContent('.blade .plate .kind'),'乐器')
+    assert.deepEqual(await page.locator('.blade .object').allTextContents(),['钟','铜鼓'])
     await press('#stage')
     await picture('themes')
     await press('.shows [data-exhibit="0"]')
@@ -141,7 +158,21 @@ try {
     assert(s.last.水器 && !s.charge)
     await toggleLabels(false)
     assert.deepEqual(await verify(),s)
+    assert.equal(await read('.water .signal'),'已点亮')
+    assert.equal(await page.locator('#message [data-next]').count(),2)
+    await picture('next')
+    const key= s.last.水器[0]==='盘'?'匜':'盘'
+    const suggestedPair=hint(s,'水器',false,key)
+    assert(suggestedPair)
+    assert.match(await read('[data-next="'+key+'"]'),/清整列/)
+    await press('[data-next="'+key+'"]')
+    assert.deepEqual(await arrows(),[suggestedPair.a,suggestedPair.b])
+    assert.equal(await page.locator('.preview').count(),suggestedPair.cleared.size)
     await picture('water')
+    await press('[data-cancel-hint]')
+    assert.equal(await page.locator('.preview,.hinted,.swap-arrow').count(),0)
+    assert.equal(await page.locator('#message [data-next]').count(),2)
+    assert.deepEqual(await verify(),s)
     s=await suggested('[data-group="水器"]')
     assert(s.charge>0)
     await toggleLabels(true)
@@ -187,8 +218,8 @@ try {
         }
         await picture('cross')
         assert.equal(await page.locator('.preview').count(),11)
-        assert.match(await read('#message'),/奔流/)
-        assert.match(await read('#message'),/横扫/)
+        assert.match(await read('#message'),/青龙(竖消5格|清整列)/)
+        assert.match(await read('#message'),/白虎(横消5格|清整行)/)
         s=await suggested(attack)
       } else s=await suggested(!rang?'[data-group="水器"]':'#hint')
       points.push(s.score)

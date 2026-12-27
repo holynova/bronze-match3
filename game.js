@@ -197,6 +197,7 @@ export function ring(state) {
 }
 
 // Each swap can activate both halves of a double match. A cross is still one activation.
+export const isPair=(s,group,key)=>!!s.last[group]?.some(t=>t!==key)
 function activate(state,runs,landing) {
   const last = {}, bonds = []
   for (const run of runs) {
@@ -205,7 +206,7 @@ function activate(state,runs,landing) {
     last[group].push(run.type)
     const prev = state.last[group]
     if (!prev && !state.fever) continue
-    const pair = !!prev?.some(t=>t!==run.type)
+    const pair = isPair(state,group,run.type)
     const at = run.hit.find(i => landing.includes(i))
     // Two matches of one family still fire once. Prefer the mixed pair.
     const existing = bonds.find(b=>b.group===group)
@@ -227,6 +228,16 @@ function band(lines, center, width) {
   return lines.slice(start,start+width)
 }
 
+// The instructions and the actual hit use the same geometry.
+const squareAt=at=>band(rows,Math.floor(at/N),3).flatMap(r=>band(r,at%N,3))
+export function guardianArea({group,at,pair}) {
+  const row=Math.floor(at/N), col=at%N
+  if(group==='水器')return {lines:[pair ? columns[col] : band(columns[col],row,5)]}
+  if(group==='兵器')return {lines:[pair ? rows[row] : band(rows[row],col,5)]}
+  if(pair)return {lines:[],square:squareAt(at)}
+  return {lines:[band(rows[row],col,3),band(columns[col],row,3)]}
+}
+
 function wave(board,runs,bonds) {
   const hit = runs.flatMap(r => r.hit)
   const cleared = new Set(hit), rays = [], bursts = []
@@ -236,27 +247,18 @@ function wave(board,runs,bonds) {
     line.forEach(i=>cleared.add(i))
     rays.push({line,effect})
   }
-  function burst(at,width) {
-    const area = band(rows,Math.floor(at/N),width).flatMap(row => band(row,at%N,width))
+  function burst(area,width) {
     area.forEach(i=>cleared.add(i))
     bursts.push({origin:area[0],width})
   }
-  for (const {group,at,pair} of bonds) {
-    const effect = families[group].color
-    const row = Math.floor(at/N), col = at%N
-    if (group==='水器') sweep(pair ? columns[col] : band(columns[col],row,5),effect)
-    if (group==='兵器') sweep(pair ? rows[row] : band(rows[row],col,5),effect)
-    if (group==='食器') {
-      if (pair) burst(at,3)
-      else {
-        sweep(band(rows[row],col,3),effect)
-        sweep(band(columns[col],row,3),effect)
-      }
-    }
+  for (const bond of bonds) {
+    const {lines,square}=guardianArea(bond)
+    for(const line of lines)sweep(line,families[bond.group].color)
+    if(square)burst(square,3)
   }
   const cross = hit.find((i,k)=>hit.indexOf(i)!==k)
   if (cross!==undefined) {
-    burst(cross,3)
+    burst(squareAt(cross),3)
     label = '交叉爆破'
   }
   for (const {line,type,hit} of runs) {
@@ -275,9 +277,10 @@ function baseScore(state,cleared,bonds) {
   return cleared.size*(state.molten?15:10)+bonds.reduce((n,b)=>n+b.points,0)
 }
 
-export function hint(state,group,seekFire=false) {
+export function hint(state,group,seekFire=false,onlyKey) {
   let best, high = -1
   for (const move of options(state.board)) {
+    if (onlyKey && !move.runs.some(r=>r.type===onlyKey))continue
     if (group && !move.runs.some(r=>family(r.type,state)===group)) continue
     const {bonds} = activate(state, move.runs, [move.a,move.b])
     const board=swap(state.board,move.a,move.b)

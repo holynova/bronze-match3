@@ -1,9 +1,10 @@
 import test from 'node:test'
 import { existsSync } from 'node:fs'
 import cues from './name-cues.json' with {type:'json'}
+import { nextStep, example } from './guardians.js'
 import { enamelOf, categories, exhibits, vessels } from './collection.js'
 import assert from 'node:assert/strict'
-import { restore, N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
+import { guardianArea, restore, N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
 
 // Fixed random stream for repeatable drops, isolated to this test process.
 let seed = 276
@@ -382,4 +383,75 @@ test('landing checks agree with a full scan for all 84 swaps on 240 boards',()=>
     const board=i%2===0?start().board:Array.from({length:N*N},()=>keys[Math.floor(Math.random()*keys.length)])
     assert.deepEqual(options(board),scan(board))
   }
+})
+
+
+test('guardian previews use the same footprints at the center and along all edges',()=>{
+  for(const group of familyNames)for(const pair of [false,true])for(let at=0;at<N*N;at++) {
+    const {lines,square}=guardianArea({group,pair,at})
+    const cells=new Set(square||lines.flat())
+    assert(cells.has(at))
+    assert.equal(cells.size,pair?(group==='食器'?9:N):5)
+    for(const i of cells){
+      assert(i>=0 && i<N*N)
+      if(group==='水器')assert.equal(i%N,at%N)
+      if(group==='兵器')assert.equal(Math.floor(i/N),Math.floor(at/N))
+    }
+    if(group==='食器' && pair){
+      assert.equal(new Set([...cells].map(i=>i%N)).size,3)
+      assert.equal(new Set([...cells].map(i=>Math.floor(i/N))).size,3)
+    }
+  }
+})
+
+test('each named suggestion matches the requested bronze and predicts the actual cast in every exhibit',()=>{
+  for(const [index,show] of exhibits.entries()){
+    const s=switchExhibit(start(),index)
+    for(const key of show.keys){
+      const group=family(key,s)
+      for(const prev of groupFor(s,group).keys){
+        const ready={...s,last:{[group]:[prev]}}
+        const before=seed
+        const m=hint(ready,group,false,key)
+        assert(m.runs.some(r=>r.type===key))
+        assert(nextStep(ready).includes('data-next="'+key+'"'))
+        assert(example(ready,group,()=>'').includes('消三个'+prev+'，点亮'))
+        assert.equal(seed,before)
+        const [first]=move(ready,m).frames
+        assert.deepEqual(first.cleared,m.cleared)
+        assert.deepEqual(first.bonds,m.bonds)
+        if(prev!==key)assert(first.bonds.find(b=>b.group===group).pair)
+      }
+    }
+  }
+})
+
+test('one exchange can light two guardians and hints handle unavailable moves',()=>{
+  const s=start()
+  assert.match(nextStep({...s,last:{水器:['盘'],食器:['鼎']}}),/青龙、朱雀已亮/)
+  const both={...s,last:{水器:['盘','匜']}}
+  assert.equal(example(both,'水器',()=>'').match(/清整列/g).length,2)
+  assert.equal(nextStep(both).match(/→<\/em>清整列/g).length,2)
+  assert.match(nextStep(ring({...s,last:{水器:['盘']},charge:chargeMax})),/鸣钟/)
+  let current=s,unavailable=false,double=false
+  for(let i=0;i<100 && !(unavailable&&double);i++){
+    const choices=options(current.board)
+    const both=choices.find(m=>new Set(m.runs.map(r=>family(r.type,current))).size===2)
+    if(both){
+      const result=move(current,both)
+      assert.equal(Object.keys(result.frames[0].after.last).length,2)
+      double=true
+    }
+    for(const group of familyNames){
+      const [a,b]=groupFor(current,group).keys
+      if(hint(current,group,false,a) || !hint(current,group,false,b))continue
+      const ready={...current,last:{[group]:[b]}}
+      const prompt=nextStep(ready)
+      assert(prompt.includes('data-next="'+a+'" aria-label="'+a+'暂时无法三消" disabled'))
+      assert(example(ready,group,()=>'').includes('data-key="'+b+'"'))
+      unavailable=true
+    }
+    current=move(current,choices[0]).state
+  }
+  assert(unavailable&&double)
 })

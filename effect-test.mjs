@@ -4,7 +4,7 @@ import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
 import cues from './name-cues.json' with {type:'json'}
 import { categories,exhibits,enamelOf } from './collection.js'
-import { start, play, ring, chargeMax, vessels, switchExhibit } from './game.js'
+import { start, play, ring, chargeMax, familyNames, options, vessels, switchExhibit } from './game.js'
 
 const safari=process.argv.includes('--webkit')
 const out=safari ? '.playtest/webkit':'.playtest'
@@ -304,7 +304,10 @@ try {
     const saved=await read()
     assert.deepEqual(saved.game,switchExhibit(beforeStyle.game,index))
     assert.equal(await page.innerText('#tour'),exhibit.title)
-    assert.deepEqual(await page.locator('.plate span').allTextContents(),exhibit.groups.map(g=>g.label))
+    assert.deepEqual(await page.locator('.plate .kind').allTextContents(),exhibit.groups.map(g=>g.label))
+    assert.deepEqual(await page.locator('.plate .object').allTextContents(),exhibit.keys)
+    assert.deepEqual(await page.locator('.plate .token').evaluateAll(nodes=>nodes.map(el=>el.dataset.enamel)),
+      exhibit.keys.map(key=>enamelOf[key]))
     await page.waitForFunction(()=>[...document.querySelectorAll('.tile img')].every(img=>img.complete && img.naturalWidth>0))
     assert.deepEqual(await page.locator('.tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.type)),saved.game.board)
     await page.evaluate(()=>Promise.all(document.getElementById('grid').getAnimations().map(anim=>anim.finished)))
@@ -325,8 +328,28 @@ try {
       assert.doesNotMatch(item.finish,/hue-rotate|sepia|grayscale/)
     }
     await photo('show-'+(index+1))
+    await page.tap('#message [data-guide]')
+    const playable=new Set(options(saved.game.board).flatMap(m=>m.runs.map(r=>r.type)))
+    for(const [i,{keys}] of exhibit.groups.entries()){
+      await page.locator('[data-example]').nth(i).tap()
+      const triples=await page.locator('.triple').evaluateAll(els=>
+        els.map(row=>[...row.querySelectorAll('img')].map(img=>img.dataset.v)))
+      const last=saved.game.last[familyNames[i]]?.[0]
+      const first=last??keys.find(k=>playable.has(k))??keys[0]
+      const other=keys.find(k=>k!==first)
+      assert.deepEqual(triples,[[first,first,first],[other,other,other]])
+      const target=last&&playable.has(other)?other:first
+      assert.equal(await page.getAttribute('[data-find]','data-key'),playable.has(target)?target:null)
+    }
+    await page.tap('#resume')
+    assert.deepEqual(await read(),saved)
   }
   const beforeDemo=await read()
+  await page.goto(url+'/?guardian=1')
+  await page.waitForSelector('dialog[open] .example')
+  await page.tap('#resume')
+  assert.deepEqual(await read(),beforeDemo)
+  console.log('All 12 exhibitions, 36 guardian examples, and local tutorial link OK')
   await page.goto(url+'/?demo=fx')
   await photo('demo')
   await page.tap('#showDemo')

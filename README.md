@@ -1,6 +1,6 @@
 # Bronze Match 3 · 青铜三消
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.9.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.10.0
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
@@ -47,7 +47,13 @@ The top-right settings menu has independent switches for spoken names, sound and
 
 ## Meet the guardians
 
-A first match sends a spark to one guardian. Match its family again to call down the Azure Dragon’s flood, the White Tiger’s sweep of sand or the Vermilion Bird’s flames. Tap a guardian to find a move in its family.
+[Open the local tutorial](http://localhost:5198/?guardian=1) · [Two-move example](assets/guardian.png) · [Next-move choices](assets/next.png)
+
+Your first match lights up a guardian. Match either of its bronzes on your next turn and it attacks automatically. Each match needs at least three identical pieces. Look for the same backing shape across the two turns.
+
+In the first exhibition, match three **盘** to light the Azure Dragon. Match **盘** again to clear five cells vertically, or match three **匜** to clear a full column and earn 40 extra points. Stay with this pair to keep the dragon attacking. Matching three **戈** lights the White Tiger instead. Cascades and invalid swaps do not count as turns.
+
+Tap a portrait or a suggested bronze below the board to preview the swap and its reach. Only swapping moves a piece. Tap **看例子** or the question mark next to **下一手** for illustrated examples using this exhibition’s six bronzes.
 
 Open the guide with **图鉴** and select a bronze. Drag or use the arrow keys to turn it. The game loads twenty views of each piece on demand. Try comparing the spout of the **匜** with the shallow bowl of the **盘**.
 
@@ -57,9 +63,9 @@ Drag a tile into a neighboring square or tap two neighbors. Match at least three
 
 | Family | Repeat a name | Switch names |
 | --- | --- | --- |
-| Water · 盘 匜 | Five cells down a column | Whole column |
-| Weapons · 戈 剑 | Five cells along a row | Whole row |
-| Food · 豆 鼎 | Five-cell cross | Three-by-three blast |
+| Azure Dragon · 盘 匜 | Five cells down a column | Whole column |
+| White Tiger · 戈 剑 | Five cells along a row | Whole row |
+| Vermilion Bird · 豆 鼎 | Five-cell cross | Three-by-three blast |
 
 Each move that activates a bond charges the bell once. Ring it at five charges. For the next two moves, the first clear scores double and switching families adds the bell’s stored effect. Cascades leave your active family intact.
 
@@ -80,7 +86,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the address Vite prints. Append `?tour=1` for the exhibition picker, or add `?demo=fx` and tap **播放演示** for a nine-second preview of the guardians, Molten Gold and the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
+Open the address Vite prints. Add `?guardian=1` to open the current exhibition’s guardian guide. Append `?tour=1` for the exhibition picker, or add `?demo=fx` and tap **播放演示** for a nine-second preview of the guardians, Molten Gold and the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
 
 After building, run `node tools/performance.mjs dist 3` to measure idle time, a match and the guardian demo on a seeded board. The `cpu` field reports Chromium page main-thread time in milliseconds, excluding worker and GPU work. Append `both processes` to also measure CPU time across browser processes. Run `node tools/performance.mjs dist 1 both frames` separately to sample animation callback intervals while effects play. Compare builds sequentially on the same machine.
 
