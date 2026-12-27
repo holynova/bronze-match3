@@ -1,18 +1,18 @@
 # 青铜三消
 
-[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · 本地版 v0.11.0
+[English](README.md) · [源码](https://github.com/holynova/bronze-match3) · v0.11.0
 
 在「钟鼓齐鸣」先消一组钟，再消一组铜鼓。两件乐器先后奏响，白虎就会横扫 5 格，钟和鼓的搭配还能多得 40 分。点关卡牌或展名，可随时换到另一个主题展。
 
-[公开版](https://bronze-match3.xiaosang.cc/) · [观看公开版演示](https://bronze-match3.xiaosang.cc/?demo=fx)
+[直接试玩](https://bronze-match3.xiaosang.cc/) · [观看七手演示](https://bronze-match3.xiaosang.cc/?demo=fx)
 
 ![开席沃盥展中的六种青铜器与彩色底板](assets/screenshot.png)
 
-[手机画面](assets/mobile.png) · [显示器名](assets/labels.png) · [本机三神演示](http://localhost:5198/?demo=fx) · [旧版 v0.7.0 实机短片](assets/bronze-match3.mp4)
+[手机画面](assets/mobile.png) · [显示器名](assets/labels.png) · [14 秒实机短片](assets/guardians.mp4)
 
 ## 先试一局
 
-[本机试玩](http://localhost:5198/) · [熔金画面](assets/molten.png) · [留铭图鉴](assets/inscribed.png)
+[熔金画面](assets/molten.png) · [留铭图鉴](assets/inscribed.png)
 
 1. **找火**　点棋盘下方的火种条，按箭头交换。直接消除、神兽扫过或掉落连消都能收火。火种跟着器物移动。点「提示」则优先找首轮得分高的走法。
 2. **追火**　收火后，从棋盘落稳开始算，4 秒内的下一手再收火就多得一颗。看图鉴、打开菜单或切到后台会暂停。等多久都能继续玩，超时只错过这一颗奖励。
@@ -23,7 +23,7 @@
 
 ## 十二个主题展
 
-[选展画面](assets/exhibits.png) · [启动后直接选展](http://localhost:5198/?tour=1)
+[选展画面](assets/exhibits.png) · [直接选展](https://bronze-match3.xiaosang.cc/?tour=1)
 
 按同名器物凑三消，按同一只神兽守护的两种器物搭配。每展只上六种，得分达标进入下一展，走完十二展后回到第一展。手动换展会按位置替换器物，保留可行的交换和得分，神兽连击和鸣钟重新开始。换展本身不发铜星，神兽强化在每展都有效。
 
@@ -64,7 +64,7 @@
 
 ## 神兽怎么出招？
 
-[看本关例子](http://localhost:5198/?guardian=1) · [两手示意图](assets/guardian.png) · [点亮后的棋盘](assets/next.png)
+[看本关例子](https://bronze-match3.xiaosang.cc/?guardian=1) · [两手示意图](assets/guardian.png) · [点亮后的棋盘](assets/next.png)
 
 **第一手亮一只眼，下一手再消同形底板，双眼亮起，神兽自动出招。** 同一手要连起至少三个同名器物，不能把盘和匜混成一组。两手之间可以换器名。
 
@@ -92,7 +92,7 @@
 
 有神兽出招的每一手为编钟蓄一格。满五格可鸣钟，编钟会记住蓄满最后一格的神兽。鸣钟后两手每手都能出招，首消翻倍，可以叠加朱雀倍率。若消的是其他组，编钟记住的神兽会一起出招。点顶部「演示」可观看三神出招，不影响棋局。
 
-点击「分享」可保存水器搭配图。扫码进入游戏，棋盘与存档不会分享出去。
+打开右上角设置，点击「分享游戏」可保存水器搭配图。扫码进入游戏，棋盘与存档不会分享出去。
 
 <img src="assets/qr.png" alt="扫码打开青铜三消" width="148">
 

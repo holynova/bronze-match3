@@ -1,20 +1,20 @@
 # Bronze Match 3 · 青铜三消
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.11.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · v0.11.0
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. The Azure Dragon collects a nearby ember, and the pairing earns 40 extra points.
 
-[Play the public build](https://bronze-match3.xiaosang.cc/) · [Try the public demo](https://bronze-match3.xiaosang.cc/?demo=fx)
+[Play now](https://bronze-match3.xiaosang.cc/) · [Watch the seven-move demo](https://bronze-match3.xiaosang.cc/?demo=fx)
 
 ![Six bronze pieces on shaped backings in the first exhibition](assets/screenshot.png)
 
-[Mobile view](assets/mobile.png) · [Name labels](assets/labels.png) · [Local effects demo](http://localhost:5198/?demo=fx) · [Earlier v0.7.0 video](assets/bronze-match3.mp4)
+[Mobile view](assets/mobile.png) · [Name labels](assets/labels.png) · [14-second gameplay video](assets/guardians.mp4)
 
 ## Chase fire and collect inscriptions
 
-[Play locally](http://localhost:5198/) · [Molten Gold](assets/molten.png) · [Stamped objects in the guide](assets/inscribed.png)
+[Molten Gold](assets/molten.png) · [Stamped objects in the guide](assets/inscribed.png)
 
-1. Tap **找火** on the fire bar and follow the arrow. Embers travel with the objects. A direct match, a guardian’s attack or a cascade can collect them. **提示** looks for the strongest opening clear.
+1. Tap the **火种** bar and follow the arrow. Embers travel with the objects. A direct match, a guardian’s attack or a cascade can collect them. **提示** looks for the strongest opening clear.
 2. Collect fire again on the next move within four seconds of the board settling to earn one extra ember. Opening the guide or switching tabs pauses the bonus clock. Take as long as you like to plan. Your collected fire stays put.
 3. Five embers trigger **熔金**. Each cleared tile earns 15 base points for three moves, up from 10. Excess fire carries over. Try ringing a fully charged bell to double the first clear of two of those moves.
 4. Collecting an ember stamps the object carrying it. During **熔金**, direct matches also earn stamps. Stamp all six bronzes in an exhibition for **六器齐铭**. The stamps survive a new game. Only your score determines when you advance.
@@ -23,7 +23,7 @@ The design draws on the [successive matches](https://www.pocketgamer.com/treasur
 
 ## Visit twelve exhibitions
 
-[Exhibition picker](assets/exhibits.png) · [Open the local picker after starting Vite](http://localhost:5198/?tour=1) · [All twelve lineups](README.zh-CN.md#十二个主题展)
+[Exhibition picker](assets/exhibits.png) · [Choose an exhibition](https://bronze-match3.xiaosang.cc/?tour=1) · [All twelve lineups](README.zh-CN.md#十二个主题展)
 
 Each exhibition puts six pieces on the board in three pairs. In **钟鼓齐鸣**, match bells, then drums to sweep five tiles in a row. **酒礼六器** explores how people served, drank and displayed wine. A score goal advances the exhibition, looping after twelve. Tap the stage badge or exhibition title to jump ahead or revisit a favorite. A manual switch preserves legal moves, score and upgrades. The guardian chain and bell reset. Stars come from score goals.
 
@@ -47,7 +47,7 @@ The top-right settings menu has independent switches for spoken names, sound and
 
 ## Meet the guardians
 
-[Open the local tutorial](http://localhost:5198/?guardian=1) · [Two-move example](assets/guardian.png) · [Next-move choices](assets/next.png)
+[Try the guardian guide](https://bronze-match3.xiaosang.cc/?guardian=1) · [Two-move example](assets/guardian.png) · [Next-move choices](assets/next.png)
 
 Your first match lights one eye. Match the same backing shape on your next turn and both eyes light up as the guardian casts its skill. Each match needs at least three identical pieces.
 
@@ -77,7 +77,7 @@ Each move with a cast charges the bell once. Ring it at five charges to activate
 
 The game uses Chinese labels. Select a piece to see its pinyin and purpose. **图鉴** opens the illustrated guide to sixty objects. **演示** replays the effects without changing your game.
 
-**分享** makes a picture card showing how the two water vessels work together. The QR code opens the game without sharing your saved board.
+Open settings and choose **分享游戏** to make a picture card showing how the two water vessels work together. The QR code opens the game without sharing your saved board.
 
 <img src="assets/qr.png" alt="Scan to open Bronze Match 3" width="148">
 
