@@ -234,31 +234,16 @@ export function createRenderer(canvas,complete) {
     const color=claw?'#ffbd56':colors[effect]
     const length=line.length-.08
     const angle=vertical?Math.PI/2:0
-    const water=effect==='water'
-    if(water) torrent(from,line)
-    else if(effect==='blade'||effect==='gold') sandstorm(from,to,effect==='gold')
-    animate(water?510:410,t=>{
+    if(claw)bolt(from,to,colors.blade,30,240)
+    if(claw||effect==='gold') sandstorm(from,to,effect==='gold')
+    animate(410,t=>{
       const tip=length*out(t*1.85),fade=(1-t)**1.4
       g.save()
       g.translate(from.x,from.y)
       g.rotate(angle)
       g.translate(-.46,0)
-      glow(tip*.5,0,tip*.6,color,fade*(claw?.24:water?.29:.58),.68)
-      if(water) {
-        for(let j=0;j<4;j++){
-          g.beginPath()
-          for(let i=0;i<=48;i++){
-            const u=i/48,x=tip*u
-            const y=Math.sin(x*3.5+j*1.07-t*13)*(.19+Math.sin(u*Math.PI)*.19)*Math.sin(u*Math.PI)
-            g.lineTo(x,y)
-          }
-          stroke(j%3?'#4dceff':'#edffff',fade*.46,j%3 ? .032:.015)
-        }
-        for(let j=0;j<4;j++){
-          const x=length*((t*1.8+j/4)%1)
-          if (x<tip)circle(x,0,.09,'#a7f6ff',fade*.85,.018,.35)
-        }
-      } else if(!claw) {
+      glow(tip*.5,0,tip*.6,color,fade*(claw?.24:.58),.68)
+      if(!claw) {
         // A blade has a solid tapered light edge, with a second crescent trailing it.
         for (const side of [-1,1]) {
           g.beginPath()
@@ -282,7 +267,7 @@ export function createRenderer(canvas,complete) {
     })
     if(effect==='gold') bolt(from,to,color,28)
     for(const [i,k] of line.entries()){
-      sparks(point(k),color,5,.8,15+i*11,water?'spray':effect==='feast'?'fire':'gem')
+      sparks(point(k),color,5,.8,15+i*11,'gem')
     }
   }
 
@@ -336,7 +321,7 @@ export function createRenderer(canvas,complete) {
     const idol=layout.idols[group]
     const kind=families[group].color
     const color=colors[kind]
-    const from=casting?idol:at,to=casting?at:idol
+    const from=casting?idol:at,to=casting?at:{x:idol.x-idol.eye,y:idol.y}
     if(casting)crest(idol,kind)
     const flight=casting?175:314
     const trail=(p,k)=>{
@@ -368,7 +353,7 @@ export function createRenderer(canvas,complete) {
       glow(idol.x,idol.y,1.38,color,.22*strength)
       glow(idol.x,idol.y,1.44,color,.69*strength,.054)
       const sep=idol.eye
-      for(const d of [-sep,sep]){
+      for(const d of casting?[-sep,sep]:[-sep]){
         glow(idol.x+d,idol.y,.23,color,strength)
         star(idol.x+d,idol.y,.119,0,white,strength)
       }
@@ -431,62 +416,28 @@ export function createRenderer(canvas,complete) {
     })
   }
 
-  // A droplet is only a few pixels across. Precompose its rim, glint
-  // and halo once instead of stroking a new ellipse per droplet per frame.
-  let droplet
-  function spray(){
-    const tile=surface(40,40)
-    const ctx=tile.getContext('2d')
-    const gradient=ctx.createRadialGradient(20,20,0,20,20,20)
-    gradient.addColorStop(0,'#2ecfffbb')
-    gradient.addColorStop(1,transparent)
-    ctx.fillStyle=gradient
-    ctx.fillRect(0,0,40,40)
-    ctx.strokeStyle='#76dfff'
-    ctx.lineWidth=3.5
-    ctx.beginPath()
-    ctx.ellipse(20,20,9,12,0,0,TAU)
-    ctx.stroke()
-    ctx.fillStyle='#fbffff'
-    ctx.beginPath()
-    ctx.arc(17,16,4,0,TAU)
-    ctx.fill()
-    return tile.transferToImageBitmap?tile.transferToImageBitmap():tile
-  }
-  function torrent(from,line){
-    droplet??=spray()
-    const n=line.length
-    const drops=Array.from({length:n*19},()=>({
-      y:random()*n,dx:between(-.98,.98),dy:between(-.69,.25),
-      life:between(.51,1),r:between(.009,.043)
-    }))
-    animate(652,t=>{
-      const tip=out(2.25*t)*n
-      g.save()
-      g.translate(from.x,from.y-.5)
-      g.beginPath()
-      g.rect(-1,-.1,2,tip+.12)
-      g.clip()
-      for(let j=0;j<n;j++){
-        const k=clamp(t*1.49-.23*j/n)
-        const wave=Math.sin(j*2.9-t*12)*.21
-        g.globalCompositeOperation='source-over'
-        stamp(g,'foam',j+25*t,wave*.3,j+.48,1.23,2.05,.87*(1-k)**1.55)
-        g.globalCompositeOperation='lighter'
-        stamp(g,'foam',13+j+34*t,wave,j+.54,1.15,1.65,.33*(1-k)**1.78)
+  // Sweep a thin ribbon toward each remote ember, keeping its bronze visible.
+  function drawWater(from,cell){
+    const dest=point(cell)
+    const dx=dest.x+.27-from.x,dy=dest.y-.24-from.y
+    const curve=.52/Math.max(1,Math.hypot(dx,dy))
+    animate(340,t=>{
+      const head=clamp(t*2.25)
+      for(const k of [-1,0,1]){
+        g.beginPath()
+        for(let j=0;j<=22;j++){
+          const u=clamp(head-(1-t)*j/22)
+          const a=curve*Math.sin(Math.PI*u)*(.66+k*.38*Math.cos(u*12-7*t))
+          g.lineTo(from.x+u*dx-a*dy,from.y+u*dy+a*dx)
+        }
+        stroke(k?colors.water:'#e5ffff',(k?.7:.96)*(1-t*t),k?.042:.023)
       }
-      g.restore()
-      for(const d of drops){
-        if(d.y>tip)continue
-        const u=(t-.112*d.y/n)/d.life
-        if(u<0 || u>1)continue
-        const x=from.x+d.dx*(.28+.91*out(u)),y=from.y-.48+d.y+d.dy*u+1.36*u*u
-        const r=d.r*(2-.8*u)
-        if(r*unit<.5)continue
-        g.globalAlpha=1-u
-        g.drawImage(droplet,x-r,y-r,r*2,r*2)
-      }
+      const a=curve*Math.sin(Math.PI*head)*.66
+      const x=from.x+head*dx-a*dy,y=from.y+head*dy+a*dx
+      glow(x,y,.36,colors.water,1-t)
+      stamp(g,'foam',t*21,x,y,.74,.82,.55*(1-t))
     })
+    sparks(dest,colors.water,13,.75,150,'spray')
   }
 
   function eruption({x,y},radius){
@@ -588,14 +539,14 @@ export function createRenderer(canvas,complete) {
       })
     }
   }
-  function flyEmber(i,n){
+  function flyEmber(i,n,wait){
     const end=layout.hearth
     const p=point(i),side=p.x<N/2?1:-1
     const path=t=>({
       x:p.x+.27+(end.x-p.x-.27)*t+side*Math.sin(Math.PI*t)*(.57+.12*n),
       y:p.y-.24+(end.y-p.y+.24)*t*t-Math.sin(Math.PI*t)*.69
     })
-    const delay=n*26
+    const delay=wait+n*26
     sparks(p,colors.gold,21,.83,delay,'fire')
     animate(373,t=>{
       for(let k=18;k>=0;k--){
@@ -662,13 +613,17 @@ export function createRenderer(canvas,complete) {
     if(bonds.length){
       for(const b of bonds)invoke(b.group,point(b.at),true)
       start+=103
-    }else if(depth===1){
+    }
+    if(depth===1){
       for(const [group,keys] of Object.entries(frame.after.last)){
         const source=hits.find(i=>keys.includes(before.board[i]))
         if(source!==undefined)invoke(group,point(source),false)
       }
     }
-    frame.caught.forEach(flyEmber)
+    const dragon=bonds.find(b=>b.lifted)
+    const lifted=dragon?.lifted??[]
+    for(const i of lifted)drawWater(point(dragon.at),i)
+    frame.caught.forEach((i,n)=>flyEmber(i,n,lifted.includes(i)?150:0))
     frame.runs.forEach(accent)
     for(const [i,id] of hits.entries()){
       const p=point(id)
@@ -679,8 +634,11 @@ export function createRenderer(canvas,complete) {
     for (const {origin:id,width} of bursts) {
       eruption(point(id+(N+1)*Math.floor(width/2)),width*.5)
     }
-    if(!bursts.length && bonds.some(b=>b.group==='食器')) {
-      eruption(point(bonds.find(b=>b.group==='食器').at),.98)
+    if(depth===1 && before.blaze?.length){
+      for(const id of hits.slice(0,9)){
+        const {x,y}=point(id)
+        animate(422,t=>plume(g,t*20+id,x,y-.42*t,.83,1.2,.62*(1-t)))
+      }
     }
     if(frame.label.startsWith('五连') || depth>=3 || bonds.length>1){
       for(let j=1;j<Math.min(9,hits.length);j++) {

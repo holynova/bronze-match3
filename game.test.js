@@ -1,10 +1,11 @@
 import test from 'node:test'
 import { existsSync } from 'node:fs'
 import cues from './name-cues.json' with {type:'json'}
+import { demonstration } from './demo.js'
 import { nextStep, example } from './guardians.js'
 import { enamelOf, categories, exhibits, vessels } from './collection.js'
 import assert from 'node:assert/strict'
-import { guardianArea, restore, N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
+import { sweepAt, restore, N, chargeMax, bellHands, pairBonus, firstTarget, rank, family, groupFor, exhibitOf, switchExhibit, familyNames, hint, options, play, redeal, ring, start, upgrade, validSave } from './game.js'
 
 // Fixed random stream for repeatable drops, isolated to this test process.
 let seed = 276
@@ -13,77 +14,123 @@ const move = (s,{a,b})=>play(s,a,b)
 const simple = (s,f)=>options(s.board).find(m=>m.runs.length===1 &&
   m.runs[0].hit.length===3 && family(m.runs[0].type,s)===f)
 
-for (const f of familyNames) {
-  test(f+' same name, paired names, charge and upgrades',()=>{
+for(const f of familyNames){
+  test(f+' charges once, spends both eyes on a cast and upgrades by ability',()=>{
     let s=start()
-    while (!simple(s,f)) s=redeal(s)
+    while(!simple(s,f))s=redeal(s)
     const m=simple(s,f)
     const key=m.runs[0].type, other=groupFor(s,f).keys.find(k=>k!==key)
     const first=move(s,m)
     assert.deepEqual(first.state.last,{[f]:[key]})
     assert.equal(first.bonds.length,0)
     assert.equal(first.state.charge,0)
-    const armed={...s,last:{[f]:[key]}}
-    const same=move(armed,m)
-    const pair=move({...s,last:{[f]:[other]}},m)
-    assert.equal(same.state.charge,1)
-    assert.equal(same.bonds[0].points,20)
-    assert.equal(pair.bonds[0].points,60)
-    assert.equal(pair.bonds[0].points-same.bonds[0].points,pairBonus)
     const lost=move({...s,last:f==='水器'?{兵器:['剑']}:{水器:['盘']}},m)
     assert.equal(lost.bonds.length,0)
-    let upgraded={...armed,stars:10}
-    for (let level=0;level<=4;level++) {
-      const frame=move(upgraded,m).frames[0]
-      const mixed=move({...upgraded,last:{[f]:[other]}},m).frames[0]
-      assert.equal(frame.bonds[0].points,20+10*level)
-      assert.equal(mixed.bonds[0].points,60+10*level)
-      assert.deepEqual(frame.cleared,same.frames[0].cleared)
-      assert.deepEqual(mixed.cleared,pair.frames[0].cleared)
-      const skillCells=new Set(frame.rays.flatMap(r=>r.line))
-      assert.equal(skillCells.size,5)
-      assert(skillCells.has(frame.bonds[0].at))
-      if (f==='食器') {
-        assert.equal(mixed.bursts[0].width,3)
-        assert.equal(mixed.rays.length,0)
-      } else {
-        assert.equal(mixed.rays.length,1)
-        assert.equal(mixed.rays[0].line.length,N)
-        assert.equal(frame.rays[0].line[1]-frame.rays[0].line[0],f==='水器'?N:1)
+    assert.deepEqual(lost.state.last,{[f]:[key]})
+    let upgraded={...s,last:{[f]:[key]},stars:4}
+    for(let level=0;level<3;level++){
+      const same=move(upgraded,m)
+      const mixed=move({...upgraded,last:{[f]:[other]}},m)
+      const frame=same.frames[0], bond=frame.bonds[0]
+      assert.equal(same.state.charge,1)
+      assert.deepEqual(same.state.last,{})
+      assert.deepEqual(mixed.state.last,{})
+      assert.equal(bond.points,20+(bond.converted??0)+(f==='水器'&&level?20:0))
+      assert.equal(mixed.bonds[0].points-bond.points,pairBonus)
+      assert.deepEqual(mixed.frames[0].cleared,frame.cleared)
+      assert.equal(frame.bursts.length,0)
+      if(f==='兵器'){
+        assert.deepEqual(frame.rays,[{line:sweepAt(bond.at,5+level),effect:'blade'}])
+      }else{
+        assert.equal(frame.rays.length,0)
+        assert.equal(frame.cleared.size,3)
       }
-      if (level<4) {
-        const before=upgraded
+      if(f==='食器'){
+        assert.deepEqual(same.state.blaze,[[1.5],[2],[1.5,1.5]][level])
+        assert.equal(frame.multiplier,1)
+      }
+      if(f==='水器')assert.equal(bond.fire,level===2?2:1)
+      if(level<2){
+        const before=upgraded, cost=[1,3][level]
         upgraded=upgrade(before,f)
-        assert.equal(before.stars-upgraded.stars,level+1)
-        const poor={...before,stars:level}
+        assert.equal(before.stars-upgraded.stars,cost)
+        const poor={...before,stars:cost-1}
         assert.equal(upgrade(poor,f),poor)
       }
     }
     const maxed={...upgraded,stars:100}
     assert.equal(upgrade(maxed,f),maxed)
-    assert.equal(rank(60).points,60)
+    assert.equal(rank(60).level,3)
     assert.equal(upgraded.stars,0)
-    assert.equal(upgraded.levels[f],4)
     assert.deepEqual(start(upgraded).levels,upgraded.levels)
   })
 }
-test('a full bell echoes two short strokes, including on high-level saves',()=>{
+
+test('dragon lifts nearest remaining fire without clearing its bronze or collecting twice',()=>{
   let s=start()
-  while(!simple(s,'兵器')) s=redeal(s)
+  while(!simple(s,'水器'))s=redeal(s)
+  const m=simple(s,'水器'), match=m.runs[0].hit
+  const at=match.find(i=>i===m.a||i===m.b)
+  const origin=at===m.a?m.b:m.a
+  const dist=i=>Math.abs(i%N-at%N)+Math.abs(Math.floor(i/N)-Math.floor(at/N))
+  const free=Array.from(s.board.keys()).filter(i=>!match.includes(i)&&i!==origin).sort((a,b)=>dist(a)-dist(b)||a-b)
+  s={...s,last:{水器:['盘']},embers:[origin,free.at(-1),free[0]]}
+  const [first]=move(s,m).frames
+  assert.deepEqual(first.caught,[at,free[0]])
+  assert.deepEqual(first.bonds[0].lifted,[free[0]])
+  assert(first.from.includes(free[0]))
+  assert(first.after.inscribed.includes(s.board[free[0]]))
+  assert.deepEqual(first.after.embers.map(i=>first.from[i]),[free.at(-1)])
+  s={...s,levels:{...s.levels,水器:2}}
+  const [max]=move(s,m).frames
+  assert.deepEqual(max.caught,[at,free[0],free.at(-1)])
+  assert.equal(max.after.heat,3)
+  const [hot]=move({...s,molten:2,embers:[]},m).frames
+  assert.deepEqual(hot.caught,[])
+  assert.equal(hot.bonds[0].converted,40)
+})
+
+test('phoenix boosts only the next opening wave and is spent only on valid swaps',()=>{
+  seed=8
+  const s={...start(),blaze:[1.5,1.5]}
+  assert.equal(play(s,0,0),undefined)
+  seed=8
+  const {state,frames}=play(s,22,21)
+  assert.deepEqual(frames.map(f=>f.multiplier),[1.5,2,3])
+  assert.deepEqual(state.blaze,[1.5])
+  assert.deepEqual(move(state,hint(state)).state.blaze,[])
+  const withBell=ring({...s,echo:'食器',charge:chargeMax})
+  const next=play(withBell,22,21)
+  assert.equal(next.frames[0].multiplier,3)
+  assert.deepEqual(next.state.blaze,[1.5])
+  assert.deepEqual(redeal(s).blaze,[])
+  assert.deepEqual(switchExhibit(s,1).blaze,[])
+})
+
+test('a full bell remembers its fifth caster, including on old high-level saves',()=>{
+  let s=start()
+  while(!simple(s,'兵器'))s=redeal(s)
   const m=simple(s,'兵器')
-  const armed={...s,last:{水器:['盘']},charge:4,levels:{水器:10,兵器:10,食器:10}}
+  const armed={...s,last:{兵器:['剑']},charge:4,levels:{水器:10,兵器:10,食器:10}}
   assert.equal(ring(armed),armed)
-  s=ring({...armed,charge:5})
+  const full=move(armed,m).state
+  assert.deepEqual(full.last,{})
+  assert(validSave(full))
+  assert.equal(full.echo,'兵器')
+  assert.equal(ring(move(full,hint(full)).state).echo,'兵器')
+  const {blaze,...legacy}={...armed,last:{水器:['盘']},charge:5}
+  assert(validSave(legacy))
+  assert.deepEqual(restore(legacy).blaze,[])
+  s=ring(restore(legacy))
   assert.equal(s.echo,'水器')
   assert.equal(s.fever,2)
-  assert.equal(play(s,6,7),undefined)
-  assert.equal(play(s,2,2),undefined)
   const {state,frames}=move(s,m)
   const frame=frames[0]
-  assert.equal(frame.rays.length,2)
-  assert.equal(new Set(frame.rays.flatMap(r=>r.line)).size,9)
-  assert(frame.cleared.size<=11)
-  assert.equal(frame.points,(frame.cleared.size*10+60)*2)
+  assert.equal(frame.rays.length,1)
+  assert.equal(frame.rays[0].line.length,7)
+  assert.equal(frame.bonds[1].group,'水器')
+  assert.equal(frame.bonds[1].points,frame.bonds[1].converted)
+  assert.equal(frame.points,(frame.cleared.size*10+20+frame.bonds[1].converted)*2)
   assert.equal(state.fever,1)
   assert.equal(state.echo,'水器')
   s=move(state,hint(state,'水器')||hint(state)).state
@@ -123,13 +170,13 @@ test('2,000 swaps without a move cap, double-counted blasts or dead boards',()=>
     const changed=state.stage!==s.stage
     assert.equal(state.charge,changed || s.fever ? 0 : s.charge+Number(frames[0].bonds.length>0))
     assert(state.fever<bellHands)
-    assert.deepEqual(new Set(Object.keys(state.last)),new Set(changed?[]:m.runs.map(r=>family(r.type,s))))
+    assert.deepEqual(new Set(Object.keys(state.last)),new Set(changed?[]:m.runs.map(r=>family(r.type,s)).filter(f=>!frames[0].bonds.some(b=>b.group===f))))
     if (m.cleared) assert.deepEqual(m.cleared,frames[0].cleared)
     let score=s.score
     for (const [j,frame] of frames.entries()) {
       if (j) assert.equal(frame.bonds.length,0)
       const amount=frame.cleared.size*(s.molten?15:10)+frame.bonds.reduce((n,b)=>n+b.points,0)
-      score+=amount*(j===0 && s.fever ? 2 : Math.min(j+1,5))
+      score+=Math.round(amount*(j===0 ? (s.fever?2:1)*(s.blaze[0]??1) : Math.min(j+1,5)))
     }
     assert.equal(state.score,score)
     assert.equal(state.stars-s.stars,state.stage-s.stage)
@@ -203,7 +250,7 @@ test('every object can start and complete a bond, and each goal advances the tou
         const result=move({...s,last:{[slot]:[other]}},m)
         const bond=result.bonds.find(b=>b.group===slot)
         assert(bond.pair)
-        assert.equal(bond.points,rank(0).points+pairBonus)
+        assert.equal(bond.points,20+(bond.converted??0)+pairBonus)
         assert(validSave(result.state))
       }
     }
@@ -258,9 +305,9 @@ test('pursuit adds one spark per turn, preserves overflow and stacks with the be
     assert.equal(play(hot,0,0,true),undefined)
     const next=move(hot,hint(hot))
     for(const [depth,frame] of next.frames.entries()){
-      const factor=!depth && hot.fever?2:Math.min(5,depth+1)
+      const factor=!depth?(hot.fever?2:1)*(hot.blaze[0]??1):Math.min(5,depth+1)
       const bonus=frame.bonds.reduce((sum,b)=>sum+b.points,0)
-      assert.equal(frame.points,(frame.cleared.size*15+bonus)*factor)
+      assert.equal(frame.points,Math.round((frame.cleared.size*15+bonus)*factor))
     }
     assert.equal(next.gathered,0)
     assert.equal(next.state.heat,hot.heat)
@@ -290,7 +337,7 @@ test('pre-fire saves migrate in place and corrupt markers are rejected',()=>{
   const {heat,embers,inscribed,molten,...old}=fresh
   assert(validSave(old))
   assert.deepEqual(restore(old),fresh)
-  for(const bad of [{heat:5},{heat:-1},{molten:4},{embers:[0,0,1]},{embers:[0,1,49]},
+  for(const bad of [{blaze:[3]},{blaze:[2,2,2]},{echo:'外来神兽'},{heat:5},{heat:-1},{molten:4},{embers:[0,0,1]},{embers:[0,1,49]},
     {molten:2},{inscribed:['盘','盘']},{inscribed:['外来器']},{inscribed:['toString']}]){
     assert(!validSave({...fresh,...bad}))
   }
@@ -389,21 +436,12 @@ test('landing checks agree with a full scan for all 84 swaps on 240 boards',()=>
 })
 
 
-test('guardian previews use the same footprints at the center and along all edges',()=>{
-  for(const group of familyNames)for(const pair of [false,true])for(let at=0;at<N*N;at++) {
-    const {lines,square}=guardianArea({group,pair,at})
-    const cells=new Set(square||lines.flat())
-    assert(cells.has(at))
-    assert.equal(cells.size,pair?(group==='食器'?9:N):5)
-    for(const i of cells){
-      assert(i>=0 && i<N*N)
-      if(group==='水器')assert.equal(i%N,at%N)
-      if(group==='兵器')assert.equal(Math.floor(i/N),Math.floor(at/N))
-    }
-    if(group==='食器' && pair){
-      assert.equal(new Set([...cells].map(i=>i%N)).size,3)
-      assert.equal(new Set([...cells].map(i=>Math.floor(i/N))).size,3)
-    }
+test('tiger sweeps keep their full length at both edges without crossing rows',()=>{
+  for(const width of [5,6,7])for(let at=0;at<N*N;at++) {
+    const cells=sweepAt(at,width)
+    assert(cells.includes(at))
+    assert.equal(new Set(cells).size,width)
+    for(const i of cells)assert.equal(Math.floor(i/N),Math.floor(at/N))
   }
 })
 
@@ -433,15 +471,15 @@ test('one exchange can light two guardians and hints handle unavailable moves',(
   const s=start()
   assert.match(nextStep({...s,last:{水器:['盘'],食器:['鼎']}}),/青龙、朱雀已亮/)
   const both={...s,last:{水器:['盘','匜']}}
-  assert.equal(example(both,'水器',()=>'').match(/清整列/g).length,2)
-  assert.equal(nextStep(both).match(/→<\/em>清整列/g).length,2)
+  assert.equal(example(both,'水器',()=>'').match(/搭配 \+40 分/g).length,2)
+  assert.equal(nextStep(both).match(/class="pair-bonus"/g).length,2)
   assert.match(nextStep(ring({...s,last:{水器:['盘']},charge:chargeMax})),/鸣钟/)
   let current=s,unavailable=false,double=false
   for(let i=0;i<100 && !(unavailable&&double);i++){
     const choices=options(current.board)
     const both=choices.find(m=>new Set(m.runs.map(r=>family(r.type,current))).size===2)
     if(both){
-      const result=move(current,both)
+      const result=move({...current,last:{},fever:0,echo:null,charge:0},both)
       assert.equal(Object.keys(result.frames[0].after.last).length,2)
       double=true
     }
@@ -472,4 +510,23 @@ test('one named trigger per swap, even for two simultaneous matches and a cascad
   // Moving the pan out of the way lets the other piece complete a line.
   assert.equal(s.board[24],'盘')
   assert.equal(play(s,24,25).frames[0].trigger,'鼎')
+})
+
+test('the guided example plays all seven moves on one board without changing the next refill',()=>{
+  const before=seed
+  const steps=[...demonstration()]
+  assert.equal(seed,before)
+  assert.deepEqual(steps.map(t=>t.result.frames[0].trigger),[...'盘匜戈剑豆鼎戈'])
+  for(const [i,{game,result}] of steps.entries()){
+    assert(validSave(game) && validSave(result.state))
+    assert.equal(result.frames.length,1)
+    if(i)assert.deepEqual(game.board,steps[i-1].result.state.board)
+    if(i<6)assert.equal(result.bonds.length,i%2)
+    if(i%2)assert(result.bonds[0].pair)
+  }
+  assert(steps[1].result.ignited)
+  assert.equal(steps[3].result.frames[0].rays[0].line.length,5)
+  assert.equal(steps[5].result.state.echo,'食器')
+  assert.equal(steps[6].result.frames[0].multiplier,3)
+  assert.deepEqual(steps[6].result.bonds.map(b=>b.group),['兵器','食器'])
 })

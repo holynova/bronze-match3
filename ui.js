@@ -1,4 +1,5 @@
-import {gods, nameplate, updateGuardian, nextStep, example, effect, rangeFor} from './guardians.js'
+import {demonstration} from './demo.js'
+import {gods, nameplate, updateGuardian, nextStep, example, effect, ability, castText} from './guardians.js'
 import {createHearth} from './hearth.js'
 import {shareCard} from './share-card.js'
 import {createWind} from './elements.js'
@@ -40,7 +41,7 @@ const wind = createWind($('wind'))
 function unselect() {
   selected = null
   $('fx').querySelector('.swap-arrow')?.remove()
-  for (const el of tiles) el.classList.remove('hinted','selected','preview','alike')
+  for (const el of tiles) el.classList.remove('hinted','selected','preview','alike','pull')
 }
 // Keep a single transform per tile. Timer boundaries may arrive a display
 // frame before WAAPI finishes a swap, especially on a busy mobile device.
@@ -157,8 +158,7 @@ function save(game=state) {
 }
 
 const fmt = n=>n.toLocaleString('en-US')
-const groupLabel = f=>groupFor(state,f).label
-const titleFor = f=>'同名'+rangeFor(f,false)+'，换器'+rangeFor(f,true)
+const titleFor = f=>ability(f,state.levels[f])
 const affordable = s=>familyNames.some(f=>canUpgrade(s,f))
 const chips = familyNames.map(f=>{
   const button = document.createElement('button')
@@ -209,9 +209,9 @@ function hud(s) {
   const ready = s.charge===chargeMax
   $('bell').classList.toggle('ready',ready)
   document.querySelector('main').classList.toggle('fever',s.fever>0)
-  const echo = s.fever ? s.echo : currentFamily(s)
+  const echo = s.echo ?? currentFamily(s)
   setText($('bellTitle'),s.fever ? gods[echo]+' ×2' : ready ? '敲响编钟' : '鸣钟')
-  setText($('bellHint'),s.fever ? '还剩 '+s.fever+' 手' : ready ? '让'+gods[echo]+'助攻' : '羁绊 '+s.charge+' / '+chargeMax)
+  setText($('bellHint'),s.fever ? '还剩 '+s.fever+' 手' : ready ? '让'+gods[echo]+'助攻' : '蓄力 '+s.charge+' / '+chargeMax)
   $('bell').title=$('bellHint').textContent
   $('bell').setAttribute('aria-label',$('bellTitle').textContent+'，'+$('bell').title)
   const charge=$('charge')
@@ -271,6 +271,7 @@ function moveIdol(chip){
 function pop(frame,depth) {
   const {bonds,cleared,points} = frame
   const duration = animated() && bonds.length ? 264 : depth===1 ? 160 : 132
+  for(const b of bonds)updateGuardian(frame.before,chips[familyNames.indexOf(b.group)],b.group,true)
   if(animated()){
     // The travelling spark lights the eyes on a first match. Only an actual
     // cast needs an additional animated layer for the guardian's movement.
@@ -287,9 +288,10 @@ function pop(frame,depth) {
       {transform:'scale(.25)',opacity:0}
     ] : [{opacity:1},{opacity:0}],{duration,fill:'forwards'})
   }
-  const names = bonds.map(b=>gods[b.group]+rangeFor(b.group,b.pair))
+  const names = bonds.map(b=>castText(frame.before,b))
   const bondName=names.join(' + ')
-  const title = bondName || frame.label || (depth>1 ? depth+' 连消' : '')
+  const boost=depth===1 && frame.before.blaze?.length?'朱雀×'+frame.before.blaze[0]:''
+  const title = [boost,bondName||frame.label].filter(Boolean).join(' · ') || (depth>1 ? depth+' 连消' : '')
   const cls = bonds.length ? families[bonds[0].group].color : ''
   if (title) {
     announce(title,cls,points)
@@ -382,9 +384,24 @@ async function attempt(a,b) {
       medal.innerHTML=`<strong>第 ${previous.stage} 关达标　铜星 +${gained}</strong>`+imprintRow(exhibitOf(previous))
     }
   } else if(result.shuffle) say('<b>无可行交换，已自动重排</b>连击和鸣钟保留',1750)
-  else if(result.ignited) say('主动消除的器物会在图鉴中留铭',2700)
+  else if(result.bonds.some(b=>b.pair)){
+    const pair=result.bonds.find(b=>b.pair)
+    say(`<b>搭配 +${pairBonus}</b>${groupFor(state,pair.group).lesson}`,2100)
+  }
+  else if(result.ignited) say('主动消除的器物会在图鉴中留铭',2100)
   else if(result.completed.length) say('<b>'+result.completed.map(e=>e.title).join('、')+' · 六器齐铭</b>图鉴已收录 '+state.inscribed.length+' / 60',2600)
   else say()
+}
+
+function markSwap(a,b) {
+  const arrow = document.createElement('span')
+  arrow.className='swap-arrow'
+  arrow.textContent=Math.abs(b-a)===1?'↔':'↕'
+  arrow.style.left=(a%N+b%N+1)*50/N+'%'
+  arrow.style.top=(Math.floor(a/N)+Math.floor(b/N)+1)*50/N+'%'
+  $('fx').append(arrow)
+  tiles[a].classList.add('hinted')
+  tiles[b].classList.add('hinted')
 }
 
 function suggest(group,seekFire=false,onlyKey) {
@@ -396,21 +413,15 @@ function suggest(group,seekFire=false,onlyKey) {
   const {a,b,runs,cleared,bonds} = move
   $('fx').querySelector('.pass')?.remove()
   $('notice').replaceChildren()
-  const arrow = document.createElement('span')
-  arrow.className='swap-arrow'
-  arrow.textContent=b-a===1?'↔':'↕'
-  arrow.style.left=(a%N+b%N+1)*50/N+'%'
-  arrow.style.top=(Math.floor(a/N)+Math.floor(b/N)+1)*50/N+'%'
-  $('fx').append(arrow)
+  markSwap(a,b)
   for (const i of cleared) tiles[i].classList.add('preview')
-  tiles[a].classList.add('hinted')
-  tiles[b].classList.add('hinted')
   const key=onlyKey||(runs.find(r=>group?family(r.type,state)===group:state.last[family(r.type,state)])||runs[0]).type
   const f=family(key,state)
-  const actions=bonds.map(b=>gods[b.group]+rangeFor(b.group,b.pair))
+  const actions=bonds.map(b=>castText(state,b)+(b.pair?' +'+pairBonus:''))
+  for(const i of bonds.find(b=>b.lifted)?.lifted??[])tiles[i===a?b:i===b?a:i].classList.add('pull')
   if(!bonds.some(b=>b.group===f))actions.unshift('点亮'+gods[f])
   const cancel='<button class="explain" data-cancel-hint>返回</button>'
-  say(`按箭头交换，消<b>${key}</b>${actions.join(' + ')}${seekFire?'，收火 +'+move.fires:''}${cancel}`)
+  say(`按箭头消<b>${key}</b>${actions.join(' · ')}${seekFire?'，共收'+move.fires+'火':''}${cancel}`)
   sfx.cue('hint')
 }
 function clearBoardFeedback(){
@@ -484,23 +495,23 @@ $('message').addEventListener('click',e=>{
 function forge(earned=0,cleared) {
   const choices = familyNames.map(f=>{
     const level=state.levels[f]
-    const {points,cost}=rank(level)
+    const {level:displayLevel,cost}=rank(level)
     const maxed=!Number.isFinite(cost)
-    const reward=maxed ? '羁绊 +'+points+' 分' : `羁绊 +${points} → +${rank(level+1).points} 分`
+    const reward=ability(f,level)+(maxed?'':` → ${ability(f,level+1)}`)
     return `<button class="entry upgrade ${families[f].color}" data-up="${f}" ${canUpgrade(state,f)?'':'disabled'}>
-      <span class="duo">${groupFor(state,f).keys.map(key=>art(key)).join('')}</span>
-      <span><strong>${gods[f]} · ${groupLabel(f)}</strong> <em>Lv.${level+1}</em>
+      <span class="avatar">${art(families[f].color)}</span>
+      <span><strong>${gods[f]} · ${families[f].name}</strong> <em>Lv.${displayLevel}</em>
       <small>${reward}</small></span>
       <b>${maxed?'已满':art('star')+cost}</b></button>`
   }).join('')
   const cheapest=Math.min(...familyNames.map(f=>rank(state.levels[f]).cost))
-  const guide=!Number.isFinite(cheapest) ? '所有羁绊已满级' : affordable(state) ?
+  const guide=!Number.isFinite(cheapest) ? '三只神兽都已满级' : affordable(state) ?
     '点选一项立即强化' : '还差 '+(cheapest-state.stars)+' 星可强化'
-  show(earned?'达标！获得 '+earned+' 颗铜星':'羁绊强化',`
+  show(earned?'达标！获得 '+earned+' 颗铜星':'神兽强化',`
     ${cleared?imprintRow(cleared):""}<p class="intro">可用 <b>${state.stars} 颗铜星</b>　${guide}</p>
     <p class="notice">${earned?'下一展 · ':''}${exhibitOf(state).title} · 强化跟随神兽，换展后依然生效</p>
     ${choices}
-    <p class="notice">${canSave?'强化永久提高羁绊加分，消除范围由搭配决定。':'浏览器未允许存档，强化仅本次有效。'}</p>
+    <p class="notice">${canSave?'每只神兽最高 3 级。升至 2 级花 1 星，升至 3 级再花 3 星。':'浏览器未允许存档，强化仅本次有效。'}</p>
     <div class="buttons"><button id="resume">${affordable(state)?'先攒着，继续玩':'继续玩'}</button></div>`)
 }
 $('sheet').onclick=e=>{
@@ -526,7 +537,7 @@ $('sheet').onclick=e=>{
     sfx.cue('upgrade')
     fx.reward()
     announce(gods[f]+'强化！',families[f].color)
-    say(`<b>${gods[f]} Lv.${state.levels[f]+1}</b>羁绊加分提升至 +${rank(state.levels[f]).points}`,2000)
+    say(`<b>${gods[f]} Lv.${rank(state.levels[f]).level}</b>${titleFor(f)}`,2000)
   }
   if (button.hasAttribute('data-exhibit')) visit(Number(button.dataset.exhibit))
   if (button.hasAttribute('data-category')) atlas(button.dataset.category)
@@ -665,29 +676,27 @@ function atlas(category='本展'){
   show('器物图鉴',`<section class="atlas">
     <div class="filters">${filters}</div>
     <div class="catalog-count">${category==='本展'?here.title+' · '+inscribedCount(state)+'/6 铭':category+' · '+objects.length+' 种'}　留铭 ${state.inscribed.length}/60<button id="allShows">选择主题展 ›</button></div>
-    <p class="etch-rule">消除带火种的器物即可留铭。熔金时，主动三消也能留铭。</p>
+    <p class="etch-rule">收走火种，携带它的器物即可留铭。熔金时，主动三消也能留铭。</p>
     ${list}</section>`)
   if(category!=='本展') $('sheet').querySelector('[aria-pressed=true]').focus({preventScroll:true})
 }
 $('atlas').onclick=()=>atlas()
 $('help').onclick=()=>show('怎么玩',`
   <p><b>无限冲分</b>　拖动或点选相邻两格，横竖凑齐三个同名器物。每枚 10 分，四连清线，五连清同名，交叉炸开一圈。掉落连消从 2 倍逐级升至 5 倍。</p>
-  <p><b>神兽出招</b>　每只神兽守护两种器物，底板形状相同。第一手三消点亮神兽，下一手再消它守护的任一种器物，神兽就会自动出招。换成组内另一种，范围更大，还多得 ${pairBonus} 分。点神兽只看走法。</p>
+  <p><b>神兽出招</b>　每只神兽守护两种器物，底板形状相同。第一手点亮左眼，下一手消同组，双眼亮起并自动出招。出招后重新蓄力。两手换用同组另一种器物，额外得 ${pairBonus} 分。自动连消和无效交换不算一手。</p>
   <div class="buttons"><button data-guide>看本展的两手示例</button></div>
-  <p><b>收火熔金</b>　消掉带火种的器物，神兽波及和掉落连消都算。点火种条可找消法。收火后，棋盘落稳起 4 秒内下一手再收火，额外得一颗。超时只失去这次加成。</p>
+  <p><b>收火熔金</b>　消掉带火种的器物，或让青龙直接收火。白虎横扫和掉落连消也能收火。点火种条可找消法。收火后，棋盘落稳起 4 秒内下一手再收火，额外得一颗。超时只失去这次加成。</p>
   <p><b>器物留铭</b>　收火会为该器物盖上铭印。攒齐 ${heatMax} 颗火种，随后 ${moltenHands} 手每枚 15 分，主动匹配的器物都会留铭。点图鉴看进度，六种齐全可点亮该展的「六器齐铭」。</p>
   <p><b>十二主题展</b>　从酒器、乐器到车马器，共 60 种。达标换展，第十二展后循环。点关卡牌可直接换展，积分进度不变。图鉴可按用途查找，点器物能转动查看、前往对应展。</p>
-  <p><b>鸣钟</b>　神兽出招的每一手蓄一格，满 ${chargeMax} 格可敲钟。随后 ${bellHands} 手消哪组都出招，首轮得分翻倍。换组还能让敲钟时记住的神兽再放一次基础技能。</p>
+  <p><b>鸣钟</b>　神兽出招的每一手蓄一格，满 ${chargeMax} 格可敲钟。随后 ${bellHands} 手消哪组都出招，首轮得分翻倍。蓄满最后一格的神兽会助攻其他组。</p>
   <p><b>配色与读音</b>　看底色找相同器物，看底板形状找同组。点棋子看读音与用途。每手只读一个器名，两种同时消除时优先读先选的那枚。右上角设置可显示棋盘器名或关闭朗读，图鉴内可重听。</p>
-  <p><b>换盘</b>　手动换盘、换展或进入下一关，神兽连击、鸣钟和追火机会重置。已攒火种、熔金余手、强化和得分保留。若无路可走，系统自动重排，保留连击。</p>
-  <p><b>强化</b>　每达标一次得一颗铜星。升级只增加羁绊得分，消除范围看搭配。点神兽可找对应消法。</p>
+  <p><b>换盘</b>　手动换盘、换展或进入下一关，神兽蓄力、朱雀加分、鸣钟和追火机会重置。已攒火种、熔金余手、强化和得分保留。若无路可走，系统自动重排，保留连击。</p>
+  <p><b>强化</b>　每达标一次得一颗铜星。青龙收火，白虎横扫，朱雀提高后续首消得分。强化会提升各自的能力。点神兽可找对应消法。</p>
   <p class="notice">器名录音选自 <a href="https://github.com/hugolpz/audio-cmn/" target="_blank" rel="noopener noreferrer">Audio-CMN</a>（2015），Chen Wang、Hugo Pierre Lopez。剪辑、调速和拼接后的录音沿用 <a href="/sound/credits.txt" target="_blank" rel="noopener">CC BY-SA 4.0</a>。</p>
   <button id="showDemo" data-umami-event="demo_play" class="watch">${icon('effects')} 播放特效演示</button>
   <p>最高分 <b>${fmt(state.best)}</b>　${canSave?'自动保存在本浏览器':'暂时无法存档'}</p>
   <div class="buttons"><button id="newGame">重新开局</button><button class="primary" id="resume">继续玩</button></div>`)
 
-// Each clip isolates the opening hit of a legal swap. It uses the normal renderer
-// without advancing, banking or replacing the player's current game.
 async function demo() {
   if (busy) return
   dialog.close()
@@ -706,41 +715,24 @@ async function demo() {
     const id=setTimeout(resolve,ms)
     skip.onclick=()=>{clearTimeout(id);reject(stop)}
   })
-  const board=[...'盘戈鼎剑匜豆鼎剑匜盘匜豆匜豆豆鼎鼎剑剑戈鼎盘戈盘盘鼎盘匜戈剑剑鼎剑盘匜戈鼎盘鼎戈剑盘剑豆鼎戈豆盘匜']
-  const scenes=[
-    ['水器 · 先消匜，再消盘清整列',25,{水器:['匜']}],
-    ['兵器 · 先消戈，再消剑清整行',31,{兵器:['戈']}],
-    ['食器 · 先消豆，再消鼎炸开3×3',24,{食器:['豆']}],
-    ['鸣钟 · 青龙竖消，白虎横消',31,{水器:['盘']},true]
-  ]
   try {
-    for (const [step,[label,a,last,echo]] of scenes.entries()) {
-      let clip={...state,exhibit:0,board,last,heat:step?0:4,molten:step?4-step:0,embers:step?[]:[6,18,35],charge:echo?chargeMax:0,fever:0,echo:null}
-      paint(clip)
-      hud(clip)
+    for(const {label,a,b,ready,game,result} of demonstration()){
+      paint(game)
+      hud(game)
       $('scene').textContent=label
-      if (echo) {
-        await wait(220)
-        clip=ring(clip)
-        hud(clip)
+      if(ready){
         sfx.cue('bell')
         fx.ring()
-        announce('青龙助攻')
-        await wait(650)
+        await wait(720)
       }
-      tiles[a].classList.add('hinted')
-      tiles[a+1].classList.add('hinted')
-      await wait(510)
+      markSwap(a,b)
+      await wait(650)
       unselect()
-      const result=play(clip,a,a+1)
-      await replay(a,a+1,result.frames.slice(0,1),wait)
-      if(result.ignited){
-        paint(result.state)
-        hud(result.state)
-        ignition()
-        await wait(470)
-      }
-      await wait(echo?1010:670)
+      await replay(a,b,result.frames,wait)
+      paint(result.state)
+      hud(result.state)
+      if(result.ignited)ignition()
+      await wait(ready||result.ignited?1050:690)
     }
   } catch (error) {
     if (error!==stop) throw error
@@ -773,7 +765,7 @@ save()
 const query=new URLSearchParams(location.search)
 if (query.get('demo')==='fx') {
   show('声光演示',`${art('jade')}<p class="intro">收火熔金 · 三神出招 · 鸣钟合击</p>
-    <p class="notice">约 9 秒，沿用当前音效与动效设置。演示不计分，结束后回到原棋局。</p>
+    <p class="notice">约 14 秒，从点亮第一只眼到鸣钟合击。演示不计分，结束后回到原棋局。</p>
     <div class="buttons"><button id="resume">直接玩</button><button class="primary" id="showDemo" data-umami-event="demo_play">播放演示</button></div>`)
 } else if (query.get('tour')==='1') tour()
 else if(query.get('guardian')==='1')guide()

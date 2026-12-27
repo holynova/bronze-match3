@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { preview } from 'vite'
-import { hint, options, restore, validSave, chargeMax, bellHands, firstTarget } from './game.js'
+import { gods } from './guardians.js'
+import { familyNames, hint, options, restore, validSave, chargeMax, bellHands, firstTarget } from './game.js'
 
 const safari = process.argv.includes('--webkit')
 const out = safari ? '.playtest/webkit' : '.playtest'
@@ -102,11 +103,13 @@ try {
     assert.match(await read('.example'),/消三个盘，点亮青龙/)
     await picture('guardian')
     await press('[data-example=食器]')
-    assert.deepEqual(await page.locator('.result .pattern').evaluateAll(svgs=>
-      svgs.map(svg=>svg.querySelectorAll('rect[opacity="1"]').length)),[5,9])
+    assert.match(await page.textContent('.power'),/焚天.*下一手首消×1.5/)
+    assert.equal(await page.locator('.eyes').count(),2)
+    assert.equal(await page.locator('.eyes.full').count(),1)
+    assert(await read('.relation'))
     await press('[data-example=兵器]')
     assert.match(await read('.example'),/改消三个剑/)
-    assert.match(await read('.example'),/清整行/)
+    assert.match(await read('.example'),/横扫5格/)
     await press('[data-find=兵器]')
     const opening=hint(s,'兵器',false,'戈')
     assert.deepEqual(await arrows(),[opening.a,opening.b])
@@ -158,23 +161,27 @@ try {
     assert(s.last.水器 && !s.charge)
     await toggleLabels(false)
     assert.deepEqual(await verify(),s)
-    assert.equal(await read('.water .signal'),'已点亮')
+    assert.equal(await read('.water .signal'),'1/2')
+    const eyes=()=>page.locator('.water .idol i').evaluateAll(nodes=>nodes.map(n=>Number(getComputedStyle(n).opacity)))
+    assert.deepEqual(await eyes(),[1,0])
     assert.equal(await page.locator('#message [data-next]').count(),2)
     await picture('next')
     const key= s.last.水器[0]==='盘'?'匜':'盘'
     const suggestedPair=hint(s,'水器',false,key)
     assert(suggestedPair)
-    assert.match(await read('[data-next="'+key+'"]'),/清整列/)
+    assert.match(await page.textContent('[data-next="'+key+'"]'),/收1火\+40/)
     await press('[data-next="'+key+'"]')
     assert.deepEqual(await arrows(),[suggestedPair.a,suggestedPair.b])
     assert.equal(await page.locator('.preview').count(),suggestedPair.cleared.size)
+    assert.equal(await page.locator('.pull').count(),suggestedPair.bonds.find(b=>b.group==='水器').lifted.length)
     await picture('water')
     await press('[data-cancel-hint]')
-    assert.equal(await page.locator('.preview,.hinted,.swap-arrow').count(),0)
+    assert.equal(await page.locator('.preview,.hinted,.swap-arrow,.pull').count(),0)
     assert.equal(await page.locator('#message [data-next]').count(),2)
     assert.deepEqual(await verify(),s)
     s=await suggested('[data-group="水器"]')
-    assert(s.charge>0)
+    assert(s.charge>0 && !s.last.水器)
+    assert.deepEqual(await eyes(),[0,0])
     await toggleLabels(true)
     assert.deepEqual(await verify(),s)
     const points = [s.score]
@@ -184,9 +191,9 @@ try {
         assert(!upgraded && s.stars>=1)
         assert.equal(s.exhibit,1)
         assert.equal(await read('#tour'),'钟鼓齐鸣')
-        assert.match(await read('[data-up="水器"] strong'),/青龙 · 酒器/)
-        assert.match(await read('[data-up="水器"] small'),/20 → \+30/)
-        assert.equal(await page.locator('.duo img[src^="/relic/"]:not([src*="/gold/"])').count(),6)
+        assert.match(await read('[data-up="水器"] strong'),/青龙 · 聚灵/)
+        assert.match(await read('[data-up="水器"] small'),/收1颗火种 → 收1颗火种 \+20分/)
+        assert.equal(await page.locator('.avatar img').count(),3)
         await picture('reward')
         await press('[data-up="水器"]')
         s=await verify()
@@ -209,24 +216,21 @@ try {
       }
       const before=s
       if (s.fever===bellHands && !exhausted) {
-        assert.equal(s.echo,'水器')
-        const attack='[data-group="兵器"]'
+        assert(familyNames.includes(s.echo))
+        const group=familyNames.find(f=>f!==s.echo && hint(s,f))??s.echo
+        const attack='[data-group="'+group+'"]'
+        const expected=hint(s,group)
         await press(attack)
-        if (!await page.locator('.hinted').count()) {
-          await press('#shuffle')
-          await press(attack)
-        }
         await picture('cross')
-        assert.equal(await page.locator('.preview').count(),11)
-        assert.match(await read('#message'),/青龙(竖消5格|清整列)/)
-        assert.match(await read('#message'),/白虎(横消5格|清整行)/)
+        assert.equal(await page.locator('.preview').count(),expected.cleared.size)
+        for(const bond of expected.bonds)assert((await read('#message')).includes(gods[bond.group]))
         s=await suggested(attack)
-      } else s=await suggested(!rang?'[data-group="水器"]':'#hint')
+      } else s=await suggested(!rang && hint(s,'水器')?'[data-group="水器"]':'#hint')
       points.push(s.score)
       assert(s.score>before.score)
       if (before.fever) {
         assert.equal(s.fever,before.fever-1)
-        assert(s.score-before.score>=140)
+        assert(s.score-before.score>=100)
         if (s.fever===0) exhausted=true
       }
     }
@@ -237,7 +241,7 @@ try {
     await press('#shuffle')
     const newBoard=await verify()
     assert.notDeepEqual(s.board,newBoard.board)
-    assert.deepEqual({...s,board:newBoard.board,embers:newBoard.embers,last:{},charge:0,fever:0,echo:null},newBoard)
+    assert.deepEqual({...s,board:newBoard.board,embers:newBoard.embers,last:{},charge:0,fever:0,echo:null,blaze:[]},newBoard)
     assert.equal(await page.locator('.lit,.echo,#charge .on,#hearth.pursuit').count(),0)
     await press('#preferences')
     await press('#help')
@@ -251,20 +255,20 @@ try {
     assert.equal(fresh.stars,s.stars)
     await press('#forge')
     assert(await page.locator('[data-up="水器"]').isDisabled())
-    assert.equal(await read('[data-up="水器"] b'),'2')
+    assert.equal(await read('[data-up="水器"] b'),'3')
     await picture('cost')
     await press('[data-up="兵器"]')
     assert.equal((await verify()).levels.兵器,1)
     // Load a pre-balance save. Keep earned ranks and the current board.
     const legacy={...fresh,score:1200,target:1500,levels:{水器:9,兵器:0,食器:0},stars:8}
-    for(const field of ['exhibit','heat','embers','molten','inscribed'])delete legacy[field]
+    for(const field of ['exhibit','heat','embers','molten','inscribed','blaze'])delete legacy[field]
     await page.evaluate(game=>localStorage.setItem('bronze.bonds.v1',JSON.stringify({game,finish:'gold'})),legacy)
     await page.reload()
     await checkBronze(false)
     assert.deepEqual(await verify(),restore({...legacy,target:firstTarget}))
     await press('#forge')
     assert(await page.locator('[data-up="水器"]').isDisabled())
-    assert.match(await read('[data-up="水器"] small'),/60 分/)
+    assert.match(await read('[data-up="水器"] small'),/收2颗火种/)
     assert.deepEqual(errors,[])
     console.log(safari?'WebKit':'Chrome',width,'score',points.join(' → '),'stages',s.stage,'upgrades, shuffle, bell, persistence OK')
     await page.close()

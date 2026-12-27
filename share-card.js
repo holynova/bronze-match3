@@ -3,7 +3,7 @@ import {vessels} from './game.js'
 
 const url=document.querySelector('link[rel=canonical]').href
 const title='青铜三消'
-const text='先消盘，再消匜，看看水流会冲过哪一列。'
+const text='先消盘，再消匜，让青龙帮你收火。'
 const track=name=>window.umami?.track(name,{scope:'site'})
 const $=id=>document.getElementById(id)
 
@@ -54,7 +54,7 @@ async function renderCard(vesselURL) {
     label(use,x,850,36,'#b1edee')
   }
   label('＋',450,640,52)
-  label('先消盘，再消匜，水流冲过一整列',450,951,42,'#fff5d9')
+  label('先消盘，再消匜，青龙收火再加 40 分',450,951,42,'#fff5d9')
   ctx.shadowBlur=0
   ctx.fillStyle='#061e2eef'
   ctx.fillRect(42,1004,816,211)

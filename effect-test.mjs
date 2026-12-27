@@ -116,6 +116,18 @@ try {
     roll()
     const expectedPlay=play(game,a,b)
     assert.deepEqual(await page.locator('.bond.lit').evaluateAll(els=>els.map(el=>el.dataset.group)),Object.keys(last))
+    if(name!=='jade')await page.evaluate(()=>{
+      window.sawCast=false
+      const eyes=new MutationObserver(()=>{
+        const chip=document.querySelector('.bond.casting')
+        if(chip && chip.querySelector('.signal').textContent==='2/2' &&
+          [...chip.querySelectorAll('.idol i')].every(i=>getComputedStyle(i).opacity==='1')){
+          window.sawCast=true
+          eyes.disconnect()
+        }
+      })
+      eyes.observe(document.getElementById('families'),{subtree:true,attributes:true,attributeFilter:['class']})
+    })
     await tap(a)
     await page.waitForFunction(()=>decoded===7)
     await tap(b)
@@ -126,6 +138,11 @@ try {
       assert.equal(await page.locator('.piece img[src*="/gold/"]').count(),0)
     }
     await capture(name,samples)
+    if(name!=='jade')assert.equal(await page.evaluate(()=>window.sawCast),true)
+    if(name==='fire'){
+      assert.equal(await page.innerText('.feast.boosted .skill'),'×1.5')
+      assert.equal(await page.innerText('.feast.boosted .signal'),'余1手')
+    }
     const spoken=await page.evaluate(()=>names)
     assert.deepEqual(spoken,[cues[expectedPlay.frames[0].trigger]])
     assert.deepEqual((await read()).game,expectedPlay.state)
@@ -364,8 +381,11 @@ try {
   await page.goto(url+'/?demo=fx')
   await photo('demo')
   await page.tap('#showDemo')
-  for(const scene of ['水器','兵器','食器','鸣钟']) {
+  for(const scene of ['消盘','再消匜','消戈，点亮','再消剑','消豆','再消鼎','鸣钟']) {
     await page.locator('#scene').filter({hasText:scene}).waitFor()
+    if(scene==='再消匜')assert.equal(await page.innerText('.water .signal'),'1/2')
+    if(scene==='再消剑')assert.equal(await page.innerText('.blade .signal'),'1/2')
+    if(scene==='再消鼎')assert.equal(await page.innerText('.feast .signal'),'1/2')
     await page.waitForSelector('#sparks:not([hidden])')
     assert.deepEqual(await read(),beforeDemo)
   }

@@ -1,8 +1,8 @@
 # Bronze Match 3 · 青铜三消
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.10.1
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.11.0
 
-Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
+Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. The Azure Dragon collects a nearby ember, and the pairing earns 40 extra points.
 
 [Play the public build](https://bronze-match3.xiaosang.cc/) · [Try the public demo](https://bronze-match3.xiaosang.cc/?demo=fx)
 
@@ -19,13 +19,13 @@ Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try match
 3. Five embers trigger **熔金**. Each cleared tile earns 15 base points for three moves, up from 10. Excess fire carries over. Try ringing a fully charged bell to double the first clear of two of those moves.
 4. Collecting an ember stamps the object carrying it. During **熔金**, direct matches also earn stamps. Stamp all six bronzes in an exhibition for **六器齐铭**. The stamps survive a new game. Only your score determines when you advance.
 
-The design draws on the [successive matches](https://www.pocketgamer.com/treasures-of-montezuma/review/) and [charged scoring bonus](https://strategywiki.org/wiki/The_Treasures_of_Montezuma/Gameplay) in *The Treasures of Montezuma*. Try matching **盘** and then **匜** to wash an ember-bearing **豆** out of the same column and stamp it in the guide.
+The design draws on the [successive matches](https://www.pocketgamer.com/treasures-of-montezuma/review/) and [charged scoring bonus](https://strategywiki.org/wiki/The_Treasures_of_Montezuma/Gameplay) in *The Treasures of Montezuma*. Try matching **盘** and then **匜** to draw the closest remaining ember off a bronze. The bronze stays on the board and earns a stamp in the guide.
 
 ## Visit twelve exhibitions
 
 [Exhibition picker](assets/exhibits.png) · [Open the local picker after starting Vite](http://localhost:5198/?tour=1) · [All twelve lineups](README.zh-CN.md#十二个主题展)
 
-Each exhibition puts six pieces on the board in three pairs. In **钟鼓齐鸣**, match bells, then drums to sweep a row. **酒礼六器** explores how people served, drank and displayed wine. A score goal advances the exhibition, looping after twelve. Tap the stage badge or exhibition title to jump ahead or revisit a favorite. A manual switch preserves legal moves, score and upgrades. The guardian chain and bell reset. Stars come from score goals.
+Each exhibition puts six pieces on the board in three pairs. In **钟鼓齐鸣**, match bells, then drums to sweep five tiles in a row. **酒礼六器** explores how people served, drank and displayed wine. A score goal advances the exhibition, looping after twelve. Tap the stage badge or exhibition title to jump ahead or revisit a favorite. A manual switch preserves legal moves, score and upgrades. The guardian chain and bell reset. Stars come from score goals.
 
 The guide covers sixty bronzes and fittings in eight categories. Filter by water, food, wine, music, weapons, chariot and horse fittings, tools or daily life. Each object links to its playable exhibitions. The groups bring together pieces from different places and eras. The [Chinese guide](README.zh-CN.md#十二个主题展) includes museum references on vessel shapes, instruments and fittings.
 
@@ -43,33 +43,37 @@ The top-right settings menu has independent switches for spoken names, sound and
 
 - Swap two horizontal or vertical neighbors. At least one must land in a row or column of three or more identical pieces. An invalid attempt flashes in place. Hints and swaps share one rule. See [PopCap’s swap rules](https://static-www.ec.popcap.com/support.popcap.com/sites/support.popcap.com/files/BEJ3_11_00983_DS_Manual.pdf#page=6) and [Catlike Coding’s match checks](https://catlikecoding.com/unity/tutorials/prototypes/match-3/).
 - A fresh board has no existing matches and offers a move for all six pieces. Input pauses during cascades. If no move remains, the game announces an [automatic reshuffle](https://ayzastudio.com/blog/how-to-make-a-match-3-game/) and keeps the active chain and bell.
-- Choosing a fresh board, switching exhibitions or reaching a new stage resets the guardian chain, bell charge, double-score effect and four-second bonus window. You keep your score, upgrades, collected fire, remaining Molten Gold moves and inscriptions.
+- Choosing a fresh board, switching exhibitions or reaching a new stage resets the guardian chain, bell charge, active score multipliers and four-second bonus window. You keep your score, upgrades, collected fire, remaining Molten Gold moves and inscriptions.
 
 ## Meet the guardians
 
 [Open the local tutorial](http://localhost:5198/?guardian=1) · [Two-move example](assets/guardian.png) · [Next-move choices](assets/next.png)
 
-Your first match lights up a guardian. Match either of its bronzes on your next turn and it attacks automatically. Each match needs at least three identical pieces. Look for the same backing shape across the two turns.
+Your first match lights one eye. Match the same backing shape on your next turn and both eyes light up as the guardian casts its skill. Each match needs at least three identical pieces.
 
-In the first exhibition, match three **盘** to light the Azure Dragon. Match **盘** again to clear five cells vertically, or match three **匜** to clear a full column and earn 40 extra points. Stay with this pair to keep the dragon attacking. Matching three **戈** lights the White Tiger instead. Cascades and invalid swaps do not count as turns.
+In the first exhibition, match three **盘** to wake the Azure Dragon. Try one of these follow-ups.
 
-Tap a portrait or a suggested bronze below the board to preview the swap and its reach. Only swapping moves a piece. Tap **看例子** or the question mark next to **下一手** for illustrated examples using this exhibition’s six bronzes.
+- Match three more **盘** to collect an ember and earn 20 points for the cast.
+- Match three **匜** for the same skill, 40 extra points and a note on how the two vessels worked together.
+- Match three **戈** to switch to the White Tiger. The dragon goes dark and one of the tiger’s eyes lights up.
+
+Each guardian resets after casting. Cascades and invalid swaps do not count as turns. Tap a portrait or a suggested bronze below the board to preview the swap, cleared tiles and any ember the dragon will collect. Tap **看例子** or the question mark to see examples for the current exhibition.
 
 Open the guide with **图鉴** and select a bronze. Drag or use the arrow keys to turn it. The game loads twenty views of each piece on demand. Try comparing the spout of the **匜** with the shallow bowl of the **盘**.
 
-## Pair pieces in the first exhibition
+## Guardian upgrades and the bell
 
-Drag a tile into a neighboring square or tap two neighbors. Match at least three identical pieces in a row or column. On your next move, match another piece in that family. You can use the same name twice or switch names for a stronger effect.
+There is no move limit. Each score goal earns a bronze star. The first upgrade costs one star per guardian and the second costs three more.
 
-| Family | Repeat a name | Switch names |
-| --- | --- | --- |
-| Azure Dragon · 盘 匜 | Five cells down a column | Whole column |
-| White Tiger · 戈 剑 | Five cells along a row | Whole row |
-| Vermilion Bird · 豆 鼎 | Five-cell cross | Three-by-three blast |
+| Guardian and first exhibition pair | Level 1 | Level 2 | Level 3 |
+| --- | --- | --- | --- |
+| Azure Dragon · 盘 匜 | Collect one extra ember | One ember and 20 extra points | Two embers and 20 extra points |
+| White Tiger · 戈 剑 | Sweep five tiles in a row | Six tiles | Whole row |
+| Vermilion Bird · 豆 鼎 | Next opening clear ×1.5 | Next opening clear ×2 | Next two opening clears ×1.5 each |
 
-Each move that activates a bond charges the bell once. Ring it at five charges. For the next two moves, the first clear scores double and switching families adds the bell’s stored effect. Cascades leave your active family intact.
+The dragon takes the closest remaining embers. Each missing ember converts to 20 points. The tiger sweeps inward at the edges. Overlapping tiles count once. The bird boosts the first clear of each affected move. Cascades keep their usual multipliers.
 
-There is no move limit. Reach score targets to earn bronze stars. Upgrades add points while the pairing determines the area cleared.
+Each move with a cast charges the bell once. Ring it at five charges to activate a skill on every match for two moves. Each opening clear earns double points, which stack with the bird’s multiplier. Matching a different group also calls in the guardian that filled the fifth charge.
 
 The game uses Chinese labels. Select a piece to see its pinyin and purpose. **图鉴** opens the illustrated guide to sixty objects. **演示** replays the effects without changing your game.
 
@@ -86,7 +90,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the address Vite prints. Add `?guardian=1` to open the current exhibition’s guardian guide. Append `?tour=1` for the exhibition picker, or add `?demo=fx` and tap **播放演示** for a nine-second preview of the guardians, Molten Gold and the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
+Open the address Vite prints. Add `?guardian=1` to open the current exhibition’s guardian guide. Append `?tour=1` for the exhibition picker, or add `?demo=fx` and tap **播放演示** for a 14-second, seven-move example that starts with the dragon and ends with the bell. Run `pnpm test` for the rules and `pnpm run balance` for simulations. After `pnpm build`, run `pnpm run playtest` and `pnpm run test:fx` with Chrome installed. Append `--webkit` to either command for Playwright WebKit or `--chromium` for the bundled Chromium shell.
 
 After building, run `node tools/performance.mjs dist 3` to measure idle time, a match and the guardian demo on a seeded board. The `cpu` field reports Chromium page main-thread time in milliseconds, excluding worker and GPU work. Append `both processes` to also measure CPU time across browser processes. Run `node tools/performance.mjs dist 1 both frames` separately to sample animation callback intervals while effects play. Compare builds sequentially on the same machine.
 
