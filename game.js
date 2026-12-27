@@ -300,6 +300,9 @@ export function play(state,a,b,quick=false) {
   if(!move)return
   const {board}=move
   let {runs}=move
+  // The piece the player picked up lands at b. Prefer its match when both
+  // pieces make a line, regardless of the order in which we scan the board.
+  const trigger=(runs.find(run=>run.hit.includes(b))??runs[0]).type
   const {last,bonds} = activate(state,runs,[a,b])
   const frames = []
   if(state.embers===undefined)state=restore(state)
@@ -324,7 +327,7 @@ export function play(state,a,b,quick=false) {
     const score = current.score+points
     const charge = state.fever ? 0 : Math.min(chargeMax, current.charge + Number(active.length>0))
     const after = {...current,board:next,score,charge,last,embers,heat,inscribed,best:Math.max(current.best,score)}
-    frames.push({runs,caught,pursuit,before:current,after,from,points,multiplier,bonds:active,...effects})
+    frames.push({runs,trigger:first?trigger:null,caught,pursuit,before:current,after,from,points,multiplier,bonds:active,...effects})
     current = after
     runs = matches(next)
   }

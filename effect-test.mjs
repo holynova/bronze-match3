@@ -127,10 +127,20 @@ try {
     }
     await capture(name,samples)
     const spoken=await page.evaluate(()=>names)
-    const first=expectedPlay.frames[0].runs[0].type
-    assert.deepEqual(spoken[0],cues[first])
+    assert.deepEqual(spoken,[cues[expectedPlay.frames[0].trigger]])
     assert.deepEqual((await read()).game,expectedPlay.state)
   }
+  // Both directions match 盘 and 戈, then drop 剑 and 鼎. Inspect actual
+  // Web Audio starts, including any names waiting behind the first clip.
+  for(const [a,b,name] of [[22,21,'戈'],[21,22,'盘']]){
+    await setup(base)
+    await tap(a)
+    await page.waitForFunction(()=>decoded===7)
+    await tap(b)
+    await settled()
+    assert.deepEqual(await page.evaluate(()=>names),[cues[name]])
+  }
+  console.log('Double matches and cascades announce only the selected bronze in either direction')
   // Reading the guide pauses the wick. Missing the bonus cannot spend heat.
   await setup(base)
   await page.tap('#hearth')
@@ -160,6 +170,7 @@ try {
       await page.locator('#hearth.pursuit').waitFor()
       await page.tap('#atlas')
       assert.equal(await page.locator('.impression.stamped').count(),actual.inscribed.length)
+      await page.evaluate(()=>Promise.all([...document.querySelectorAll('.atlas img')].map(img=>img.decode())))
       await photo('inscribed')
       await page.tap('#close')
     }

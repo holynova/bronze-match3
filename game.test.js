@@ -116,6 +116,9 @@ test('2,000 swaps without a move cap, double-counted blasts or dead boards',()=>
     if (shuffle) swaps++
     if (Object.keys(state.last).length>1) both++
     if (frames.length>1) cascades++
+    const picked=s.board[m.a]
+    const matched=m.runs.some(r=>r.type===picked)?picked:s.board[m.b]
+    assert.deepEqual(frames.map(f=>f.trigger).filter(Boolean),[matched])
     assert.equal(new Set(frames[0].bonds.map(b=>b.group)).size,frames[0].bonds.length)
     const changed=state.stage!==s.stage
     assert.equal(state.charge,changed || s.fever ? 0 : s.charge+Number(frames[0].bonds.length>0))
@@ -454,4 +457,19 @@ test('one exchange can light two guardians and hints handle unavailable moves',(
     current=move(current,choices[0]).state
   }
   assert(unavailable&&double)
+})
+
+
+test('one named trigger per swap, even for two simultaneous matches and a cascade',()=>{
+  seed=8
+  const s=start()
+  for(const [a,b,name] of [[22,21,'戈'],[21,22,'盘']]){
+    seed=8
+    const {frames}=play(s,a,b)
+    assert.deepEqual(frames.map(f=>f.runs.map(r=>r.type)),[['盘','戈'],['剑'],['鼎']])
+    assert.deepEqual(frames.map(f=>f.trigger),[name,null,null])
+  }
+  // Moving the pan out of the way lets the other piece complete a line.
+  assert.equal(s.board[24],'盘')
+  assert.equal(play(s,24,25).frames[0].trigger,'鼎')
 })

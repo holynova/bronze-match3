@@ -137,7 +137,7 @@ export function createSound() {
     }
   }
   function clear(frame,depth) {
-    reader.match(frame.runs,depth)
+    if(frame.trigger)reader.match(frame.trigger)
     if(!enabled || !ctx) return
     const {cleared,bonds,rays,bursts}=frame
     const center=[...cleared].reduce((sum,i)=>sum+i%N,0)/cleared.size

@@ -1,6 +1,6 @@
 # Bronze Match 3 · 青铜三消
 
-[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.10.0
+[简体中文](README.zh-CN.md) · [Source](https://github.com/holynova/bronze-match3) · Local build v0.10.1
 
 Learn the names and uses of Chinese bronzes on a seven-by-seven board. Try matching shallow **盘** basins, then **匜** pouring vessels. Together they wash away a whole column.
 
@@ -37,7 +37,7 @@ Select a piece to read its name, pinyin and purpose. Open the settings at the to
 
 ## Hear each name
 
-The top-right settings menu has independent switches for spoken names, sound and particle effects. Matches and cascades announce each name once per move. Objects swept away by a guardian alone stay silent. Starting another match skips any names still waiting to play. Select an object in **图鉴** and tap its pinyin to hear it again.
+The top-right settings menu has independent switches for spoken names, sound and particle effects. Each valid swap announces one bronze. If both pieces form matches, you hear the one you dragged or selected first. If only the other piece matches, you hear its name. Cascades and guardian sweeps keep their sound effects without extra announcements. Select an object in **图鉴** and tap its pinyin to hear it again.
 
 ## Swaps and fresh boards
 

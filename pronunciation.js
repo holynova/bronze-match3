@@ -4,8 +4,8 @@ import cues from './name-cues.json' with {type:'json'}
 // Serialize speech separately from the impact samples. Never delay a swap.
 export function createReader(){
   let enabled=true, context, output, effects, buffer, loading, current
-  const pending=[]
-  const spoken=new Set()
+  // Let the current word finish. Keep only the latest move while audio loads.
+  let pending=null
   function attach(ctx,master,level){
     context=ctx
     output=master
@@ -20,15 +20,16 @@ export function createReader(){
     }).then(data=>context.decodeAudioData(data)).then(decoded=>{
       buffer=decoded
       next()
-    }).catch(()=>{loading=null;pending.length=0})
+    }).catch(()=>{loading=null;pending=null})
   }
   function duck(value){
     if(!effects)return
     effects.gain.setTargetAtTime(value,context.currentTime,.025)
   }
   function next(){
-    if(current || !pending.length || !buffer || document.hidden)return
-    const key=pending.shift()
+    if(current || !pending || !buffer || document.hidden)return
+    const key=pending
+    pending=null
     const [from,length]=cues[key]
     const source=context.createBufferSource()
     source.buffer=buffer
@@ -36,7 +37,7 @@ export function createReader(){
     source.onended=()=>{
       if(source!==current)return
       current=null
-      if(!pending.length)duck(1)
+      if(!pending)duck(1)
       next()
     }
     current=source
@@ -44,8 +45,7 @@ export function createReader(){
     source.start(context.currentTime+.026,from/1000,length/1000)
   }
   function stop(){
-    pending.length=0
-    spoken.clear()
+    pending=null
     if(current){current.stop();current=null}
     duck(1)
   }
@@ -55,24 +55,15 @@ export function createReader(){
     if(!enabled)stop()
     else prepare()
   }
-  function match(runs,depth){
+  function match(key){
     if(!enabled || !context || document.hidden)return
-    if(depth===1){
-      // Finish the syllable already heard. Discard stale cascade announcements.
-      pending.length=0
-      spoken.clear()
-    }
-    for(const {type} of runs){
-      if(spoken.has(type))continue
-      spoken.add(type)
-      pending.push(type)
-    }
+    pending=key
     prepare()
     next()
   }
   function replay(key){
     stop()
-    pending.push(key)
+    pending=key
     prepare()
     next()
   }
